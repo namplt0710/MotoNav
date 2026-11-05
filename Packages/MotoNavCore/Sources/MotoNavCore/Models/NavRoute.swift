@@ -1,0 +1,61 @@
+public struct NavRoute: Sendable {
+    public let dto: RouteDTO
+    public let coordinates: [Coordinate]
+    public let cumulative: [Double]
+    public let stepStartIndex: [Int]
+    public let stepStartDistance: [Double]
+    public let totalDistance: Double
+
+    public init(dto: RouteDTO) {
+        self.dto = dto
+        var coords: [Coordinate] = []
+        var starts: [Int] = []
+        for step in dto.steps {
+            var points = PolylineCodec.decode(step.encodedPolyline)
+            if let last = coords.last, let first = points.first, GeoMath.distance(last, first) < 0.5 {
+                points.removeFirst()
+                starts.append(coords.count - 1)
+            } else {
+                starts.append(points.isEmpty ? max(coords.count - 1, 0) : coords.count)
+            }
+            coords.append(contentsOf: points)
+        }
+        if coords.isEmpty {
+            coords = [dto.destination.coordinate]
+            starts = starts.map { _ in 0 }
+        }
+
+        var cum = [0.0]
+        cum.reserveCapacity(coords.count)
+        for i in 1..<max(coords.count, 1) where i < coords.count {
+            cum.append(cum[i - 1] + GeoMath.distance(coords[i - 1], coords[i]))
+        }
+
+        coordinates = coords
+        cumulative = cum
+        stepStartIndex = starts
+        stepStartDistance = starts.map { cum[min($0, cum.count - 1)] }
+        totalDistance = cum.last ?? 0
+    }
+
+    public var steps: [StepDTO] { dto.steps }
+    public var destination: Place { dto.destination }
+    public var segmentCount: Int { max(coordinates.count - 1, 0) }
+
+    public func segmentLength(_ i: Int) -> Double {
+        cumulative[i + 1] - cumulative[i]
+    }
+
+    public func stepIndex(atProgress progress: Double) -> Int {
+        var result = 0
+        for (i, start) in stepStartDistance.enumerated() where start <= progress {
+            result = i
+        }
+        return result
+    }
+
+    public func stepLength(_ i: Int) -> Double {
+        let end = i + 1 < stepStartDistance.count ? stepStartDistance[i + 1] : totalDistance
+        return max(end - stepStartDistance[i], 0)
+    }
+}
