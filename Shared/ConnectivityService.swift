@@ -8,7 +8,6 @@ final class ConnectivityService {
     private(set) var isReachable = false
     private(set) var isPaired = false
     private(set) var isWatchAppInstalled = false
-    private(set) var isActivated = false
 
     var onMessage: (SyncMessage) -> Void = { _ in }
     var onContext: (SyncContext) -> Void = { _ in }
@@ -58,8 +57,7 @@ final class ConnectivityService {
 
     private func handle(_ event: SessionDelegate.Event) {
         switch event {
-        case .state(let activated, let reachable, let paired, let installed):
-            isActivated = activated
+        case .state(_, let reachable, let paired, let installed):
             isReachable = reachable
             isPaired = paired
             isWatchAppInstalled = installed

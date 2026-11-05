@@ -43,8 +43,6 @@ final class NavigationSession {
         }
     }
 
-    var isStoppedOrIdle: Bool { state == .idle }
-
     func start(_ dto: RouteDTO) {
         rerouteTask?.cancel()
         throttle.reset()
@@ -109,13 +107,6 @@ final class NavigationSession {
         if s.isOffRoute, state == .navigating, !deferReroute(), throttle.shouldReroute(now: fix.timestamp) {
             reroute(from: fix, heading: s.displayHeading)
         }
-    }
-
-    func rerouteNow() {
-        guard isActive, let fix = location.lastFix else { return }
-        throttle.reset()
-        _ = throttle.shouldReroute(now: fix.timestamp)
-        reroute(from: fix, heading: snapshot?.displayHeading)
     }
 
     private func reroute(from fix: LocationFix, heading: Double?) {

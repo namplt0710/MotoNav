@@ -211,7 +211,7 @@ final class AppModel {
             }
         case .stopNavigation(let routeID):
             if watchRoute?.id == routeID { watchRoute = nil }
-            if session.isActive || session.state == .arrived, routeChain.contains(routeID) || routeChain.contains(session.route?.dto.id ?? UUID()) {
+            if session.state != .idle, routeChain.contains(routeID) {
                 endNavigation()
             }
         case .placeUsed(let place):
