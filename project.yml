@@ -1,0 +1,83 @@
+name: MotoNav
+options:
+  bundleIdPrefix: com.namplt
+  deploymentTarget:
+    iOS: "26.0"
+    watchOS: "26.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+packages:
+  MotoNavCore:
+    path: Packages/MotoNavCore
+targets:
+  MotoNav:
+    type: application
+    platform: iOS
+    sources: [MotoNav, Shared, SharedActivity]
+    dependencies:
+      - package: MotoNavCore
+      - target: MotoNavWatch
+      - target: MotoNavLiveActivity
+    info:
+      path: MotoNav/Info.plist
+      properties:
+        CFBundleDisplayName: MotoNav
+        GoogleAPIKey: $(GOOGLE_API_KEY)
+        NSLocationWhenInUseUsageDescription: "MotoNav dùng vị trí để chỉ đường và rung báo trước khi rẽ."
+        UIBackgroundModes: [location]
+        NSSupportsLiveActivities: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.namplt.motonav
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    scheme: {}
+  MotoNavWatch:
+    type: application
+    platform: watchOS
+    sources: [MotoNavWatch, Shared]
+    dependencies:
+      - package: MotoNavCore
+    info:
+      path: MotoNavWatch/Info.plist
+      properties:
+        CFBundleDisplayName: MotoNav
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.namplt.motonav
+        GoogleAPIKey: $(GOOGLE_API_KEY)
+        NSLocationWhenInUseUsageDescription: "MotoNav dùng vị trí để chỉ đường và rung báo trước khi rẽ."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.namplt.motonav.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    scheme: {}
+  MotoNavLiveActivity:
+    type: app-extension
+    platform: iOS
+    sources: [MotoNavLiveActivity, SharedActivity]
+    dependencies:
+      - package: MotoNavCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: MotoNavLiveActivity/Info.plist
+      properties:
+        CFBundleDisplayName: MotoNav
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.namplt.motonav.LiveActivity
+        TARGETED_DEVICE_FAMILY: "1"
