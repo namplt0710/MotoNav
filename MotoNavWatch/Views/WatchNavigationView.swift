@@ -1,0 +1,131 @@
+import MapKit
+import MotoNavCore
+import SwiftUI
+
+struct WatchNavigationView: View {
+    @Environment(WatchModel.self) private var model
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    @State private var camera: MapCameraPosition = .userLocation(followsHeading: true, fallback: .automatic)
+    @State private var tracker = NavCameraTracker()
+    @State private var confirmEnd = false
+
+    private var session: NavigationSession { model.session }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if session.state == .arrived {
+                    WatchArrivalView(name: session.route?.destination.name ?? "") {
+                        model.endNavigation()
+                    }
+                } else if let route = session.route {
+                    content(route)
+                } else {
+                    ProgressView()
+                }
+            }
+            .toolbar {
+                if session.state != .arrived {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Kết thúc", systemImage: "xmark") { confirmEnd = true }
+                    }
+                }
+            }
+            .confirmationDialog("Kết thúc dẫn đường?", isPresented: $confirmEnd, titleVisibility: .visible) {
+                Button("Kết thúc", role: .destructive) { model.endNavigation() }
+                Button("Tiếp tục", role: .cancel) {}
+            }
+        }
+        .onChange(of: session.snapshot) { _, snapshot in
+            if tracker.update(snapshot, speed: model.location.lastFix?.speed ?? 0) {
+                withAnimation(.linear(duration: 0.8)) { camera = tracker.position }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ route: NavRoute) -> some View {
+        let info = ManeuverInfo(route: route, snapshot: session.snapshot)
+        if isLuminanceReduced {
+            VStack {
+                ManeuverBanner(info: info, compact: true, large: true)
+                footer
+            }
+        } else {
+            GeometryReader { geo in
+                VStack(spacing: 2) {
+                    ManeuverBanner(info: info, compact: true)
+                        .frame(height: geo.size.height * 0.4)
+                    map(route)
+                        .clipShape(.rect(cornerRadius: 12))
+                        .overlay(alignment: .top) { statusCapsule }
+                        .overlay(alignment: .bottom) {
+                            footer
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
+                                .background(.black.opacity(0.6), in: .capsule)
+                                .padding(.bottom, 4)
+                        }
+                }
+            }
+            .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    private func map(_ route: NavRoute) -> some View {
+        Map(position: $camera, interactionModes: []) {
+            MapPolyline(coordinates: route.coordinates.map(\.clCoordinate))
+                .stroke(.blue, lineWidth: 5)
+            if let s = session.snapshot {
+                Annotation("", coordinate: s.snappedCoordinate.clCoordinate) {
+                    Image(systemName: "location.north.fill")
+                        .font(.title3)
+                        .foregroundStyle(.blue)
+                        .rotationEffect(.degrees(s.displayHeading - (tracker.position.camera?.heading ?? 0)))
+                        .shadow(color: .white, radius: 1.5)
+                }
+            }
+            Marker("", systemImage: Maneuver.arrivalSymbolName, coordinate: route.destination.coordinate.clCoordinate)
+                .tint(.red)
+        }
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+    }
+
+    @ViewBuilder
+    private var statusCapsule: some View {
+        if session.state == .rerouting {
+            Text("Đang tính lại…")
+                .font(.caption2.bold())
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
+                .background(.orange, in: .capsule)
+        } else if let error = session.lastError {
+            Text(error)
+                .font(.caption2)
+                .lineLimit(2)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
+                .background(.red, in: .capsule)
+                .onTapGesture { session.clearError() }
+        } else if model.location.authorizationDenied {
+            Text("Chưa có quyền vị trí")
+                .font(.caption2.bold())
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
+                .background(.red, in: .capsule)
+        }
+    }
+
+    @ViewBuilder
+    private var footer: some View {
+        if let s = session.snapshot {
+            Text("\(NavFormatters.eta(s.eta)) · \(NavFormatters.distance(s.remainingMeters))")
+                .font(.footnote.bold())
+                .monospacedDigit()
+        } else {
+            Text("Đang chờ GPS…")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+}

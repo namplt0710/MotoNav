@@ -1,3 +1,4 @@
+#if DEBUG
 import CoreLocation
 import SwiftUI
 import WatchKit
@@ -103,3 +104,4 @@ final class SpikeModel {
         }
     }
 }
+#endif

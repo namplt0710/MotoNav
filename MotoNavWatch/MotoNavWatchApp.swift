@@ -2,9 +2,13 @@ import SwiftUI
 
 @main
 struct MotoNavWatchApp: App {
+    @State private var model = WatchModel()
+
     var body: some Scene {
         WindowGroup {
-            NavigationStack { SpikeView() }
+            WatchHomeView()
+                .environment(model)
+                .task { await model.bootstrap() }
         }
     }
 }

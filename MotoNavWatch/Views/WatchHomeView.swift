@@ -1,0 +1,96 @@
+import MotoNavCore
+import SwiftUI
+
+struct WatchHomeView: View {
+    @Environment(WatchModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack(path: $model.path) {
+            List {
+                if !model.hasAPIKey {
+                    Label("Thiếu Google API key", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                        .font(.footnote)
+                }
+                if let route = model.pendingRoute {
+                    Button {
+                        model.startNavigation(route)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Tuyến từ iPhone", systemImage: "iphone")
+                                .font(.caption)
+                                .foregroundStyle(.green)
+                            Text(route.destination.name)
+                                .font(.headline)
+                                .lineLimit(2)
+                            Text(NavFormatters.distance(route.distanceMeters))
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                NavigationLink(value: WatchScreen.search) {
+                    Label("Tìm kiếm", systemImage: "magnifyingglass")
+                }
+
+                if !model.favorites.isEmpty {
+                    Section("Yêu thích") {
+                        ForEach(model.favorites) { place in
+                            NavigationLink(value: WatchScreen.preview(place)) {
+                                WatchPlaceRow(place: place)
+                            }
+                        }
+                    }
+                }
+
+                if !model.recents.isEmpty {
+                    Section("Gần đây") {
+                        ForEach(model.recents) { place in
+                            NavigationLink(value: WatchScreen.preview(place)) {
+                                WatchPlaceRow(place: place)
+                            }
+                        }
+                    }
+                }
+
+                #if DEBUG
+                NavigationLink(value: WatchScreen.spike) {
+                    Label("Spike", systemImage: "ant")
+                }
+                #endif
+            }
+            .navigationTitle("MotoNav")
+            .navigationDestination(for: WatchScreen.self) { screen in
+                switch screen {
+                case .search: WatchSearchView()
+                case .preview(let place): WatchRoutePreviewView(place: place)
+                #if DEBUG
+                case .spike: SpikeView()
+                #endif
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $model.isNavigationPresented) {
+            WatchNavigationView()
+        }
+    }
+}
+
+struct WatchPlaceRow: View {
+    let place: Place
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(place.name)
+                .lineLimit(2)
+            if !place.address.isEmpty {
+                Text(place.address)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+    }
+}
