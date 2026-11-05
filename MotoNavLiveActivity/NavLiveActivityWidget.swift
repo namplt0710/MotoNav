@@ -1,21 +1,93 @@
 import ActivityKit
+import MotoNavCore
 import SwiftUI
 import WidgetKit
 
 struct NavLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: NavActivityAttributes.self) { context in
-            Text(context.state.instruction)
+            LockScreenView(state: context.state, destination: context.attributes.destinationName)
+                .activityBackgroundTint(.black.opacity(0.75))
+                .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            DynamicIsland {
-                DynamicIslandExpandedRegion(.bottom) { Text(context.state.instruction) }
+            let state = context.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    ManeuverIcon(state: state, size: 36)
+                        .padding(.leading, 4)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(NavFormatters.distance(state.distanceToManeuver))
+                        .font(.title2.bold())
+                        .monospacedDigit()
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(state.isRerouting ? "Đang tính lại tuyến…" : state.instruction)
+                            .font(.headline)
+                            .lineLimit(2)
+                        Text(summary(state))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             } compactLeading: {
-                Image(systemName: context.state.symbolName)
+                ManeuverIcon(state: state, size: 16)
             } compactTrailing: {
-                Text("\(context.state.distanceToManeuver) m")
+                Text(NavFormatters.distance(state.distanceToManeuver))
+                    .font(.caption.bold())
+                    .monospacedDigit()
             } minimal: {
-                Image(systemName: context.state.symbolName)
+                ManeuverIcon(state: state, size: 16)
             }
         }
     }
+}
+
+private func summary(_ state: NavActivityAttributes.ContentState) -> String {
+    "Đến \(NavFormatters.eta(state.eta)) · \(NavFormatters.distance(state.remainingMeters))"
+}
+
+private struct ManeuverIcon: View {
+    let state: NavActivityAttributes.ContentState
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: state.isRerouting ? "arrow.triangle.2.circlepath" : state.symbolName)
+            .font(.system(size: size, weight: .bold))
+            .foregroundStyle(state.isRerouting ? .orange : .green)
+    }
+}
+
+private struct LockScreenView: View {
+    let state: NavActivityAttributes.ContentState
+    let destination: String
+
+    var body: some View {
+        HStack(spacing: 16) {
+            ManeuverIcon(state: state, size: 40)
+                .frame(width: 56)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(NavFormatters.distance(state.distanceToManeuver))
+                    .font(.largeTitle.bold())
+                    .monospacedDigit()
+                Text(state.isRerouting ? "Đang tính lại tuyến…" : state.instruction)
+                    .font(.headline)
+                    .lineLimit(2)
+                Text(summary(state))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+        .padding()
+    }
+}
+
+#Preview("Lock screen", as: .content, using: NavActivityAttributes(destinationName: "Landmark 81")) {
+    NavLiveActivityWidget()
+} contentStates: {
+    NavActivityAttributes.ContentState(symbolName: "arrow.turn.up.left", instruction: "Rẽ trái vào Điện Biên Phủ", distanceToManeuver: 120, remainingMeters: 3200, eta: .now.addingTimeInterval(780), isRerouting: false)
 }
