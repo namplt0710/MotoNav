@@ -33,3 +33,14 @@ struct PolylineCodecTests {
         #expect(PolylineCodec.decode("_").isEmpty)
     }
 }
+
+struct PolylinePrecisionTests {
+    @Test func precision6RoundTrip() {
+        let coords = [Coordinate(10.772512, 106.698034), Coordinate(10.795001, 106.721799)]
+        let decoded = PolylineCodec.decode(PolylineCodec.encode(coords, precision: 1e6), precision: 1e6)
+        for (a, b) in zip(decoded, coords) {
+            #expect(abs(a.latitude - b.latitude) < 1e-6)
+            #expect(abs(a.longitude - b.longitude) < 1e-6)
+        }
+    }
+}

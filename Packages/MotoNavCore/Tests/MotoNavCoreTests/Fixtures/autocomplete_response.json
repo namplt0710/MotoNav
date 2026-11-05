@@ -1,43 +1,19 @@
 {
-  "suggestions": [
+  "geocoding": { "attribution": "https://stadiamaps.com/attribution/", "query": { "text": "landmark" } },
+  "type": "FeatureCollection",
+  "features": [
     {
-      "placePrediction": {
-        "place": "places/ChIJ1",
-        "placeId": "ChIJ1",
-        "text": {
-          "text": "Landmark 81, Bình Thạnh"
-        },
-        "structuredFormat": {
-          "mainText": {
-            "text": "Landmark 81"
-          },
-          "secondaryText": {
-            "text": "Điện Biên Phủ, Bình Thạnh, Hồ Chí Minh"
-          }
-        },
-        "distanceMeters": 4300
-      }
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [106.7218, 10.7950] },
+      "properties": { "gid": "openstreetmap:venue:way/123", "layer": "venue", "precision": "point", "name": "Landmark 81", "coarse_location": "Bình Thạnh, Hồ Chí Minh, Việt Nam", "distance": 4.32 }
     },
     {
-      "queryPrediction": {
-        "text": {
-          "text": "landmark gần đây"
-        }
-      }
+      "type": "Feature",
+      "properties": { "name": "Thiếu gid" }
     },
     {
-      "placePrediction": {
-        "place": "places/ChIJ2",
-        "placeId": "ChIJ2",
-        "text": {
-          "text": "Landmark Plaza"
-        },
-        "structuredFormat": {
-          "mainText": {
-            "text": "Landmark Plaza"
-          }
-        }
-      }
+      "type": "Feature",
+      "properties": { "gid": "openstreetmap:venue:node/456", "layer": "venue", "precision": "point", "name": "Landmark Plaza" }
     }
   ]
 }

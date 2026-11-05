@@ -31,7 +31,7 @@ targets:
       path: MotoNav/Info.plist
       properties:
         CFBundleDisplayName: MotoNav
-        GoogleAPIKey: $(GOOGLE_API_KEY)
+        StadiaAPIKey: $(STADIA_API_KEY)
         NSLocationWhenInUseUsageDescription: "MotoNav dùng vị trí để chỉ đường và rung báo trước khi rẽ."
         UIBackgroundModes: [location]
         NSSupportsLiveActivities: true
@@ -55,7 +55,7 @@ targets:
         CFBundleDisplayName: MotoNav
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.namplt.motonav
-        GoogleAPIKey: $(GOOGLE_API_KEY)
+        StadiaAPIKey: $(STADIA_API_KEY)
         NSLocationWhenInUseUsageDescription: "MotoNav dùng vị trí để chỉ đường và rung báo trước khi rẽ."
         UIBackgroundModes: [location]
     settings:

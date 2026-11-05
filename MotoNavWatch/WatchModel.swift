@@ -31,7 +31,7 @@ final class WatchModel {
     @ObservationIgnored private var routeChain: Set<UUID> = []
 
     init() {
-        let config = AppConfig.googleAPIKey.map { GoogleConfig(apiKey: $0, bundleIdentifier: AppConfig.bundleIdentifier) }
+        let config = AppConfig.stadiaAPIKey.map { StadiaConfig(apiKey: $0) }
         routesClient = config.map { RoutesClient(config: $0) }
         placesClient = config.map { PlacesClient(config: $0) }
         let routes = routesClient
@@ -51,9 +51,9 @@ final class WatchModel {
 
     // MARK: Search & route
 
-    func details(for suggestion: PlaceSuggestion, sessionToken: String) async throws -> Place {
-        guard let placesClient else { throw GoogleAPIError.missingAPIKey }
-        let place = try await placesClient.details(placeId: suggestion.placeId, sessionToken: sessionToken)
+    func place(for suggestion: PlaceSuggestion) async throws -> Place {
+        guard let placesClient else { throw APIError.missingAPIKey }
+        let place = try await placesClient.place(for: suggestion)
         await use(place)
         return place
     }
@@ -64,7 +64,7 @@ final class WatchModel {
     }
 
     func computeRoute(to place: Place) async throws -> RouteDTO {
-        guard let routesClient else { throw GoogleAPIError.missingAPIKey }
+        guard let routesClient else { throw APIError.missingAPIKey }
         let fix = try await location.oneShotFix()
         return try await routesClient.computeRoute(from: fix.coordinate, heading: fix.hasValidCourse ? fix.course : nil, to: place)
     }

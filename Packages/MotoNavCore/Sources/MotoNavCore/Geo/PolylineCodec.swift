@@ -1,5 +1,5 @@
 public enum PolylineCodec {
-    public static func decode(_ encoded: String) -> [Coordinate] {
+    public static func decode(_ encoded: String, precision: Double = 1e5) -> [Coordinate] {
         let bytes = Array(encoded.utf8)
         var coords: [Coordinate] = []
         var index = 0, lat = 0, lon = 0
@@ -20,12 +20,12 @@ public enum PolylineCodec {
             guard let dLat = next(), let dLon = next() else { break }
             lat += dLat
             lon += dLon
-            coords.append(Coordinate(latitude: Double(lat) / 1e5, longitude: Double(lon) / 1e5))
+            coords.append(Coordinate(latitude: Double(lat) / precision, longitude: Double(lon) / precision))
         }
         return coords
     }
 
-    public static func encode(_ coordinates: [Coordinate]) -> String {
+    public static func encode(_ coordinates: [Coordinate], precision: Double = 1e5) -> String {
         var out: [UInt8] = []
         var prevLat = 0, prevLon = 0
 
@@ -39,8 +39,8 @@ public enum PolylineCodec {
         }
 
         for c in coordinates {
-            let lat = Int((c.latitude * 1e5).rounded())
-            let lon = Int((c.longitude * 1e5).rounded())
+            let lat = Int((c.latitude * precision).rounded())
+            let lon = Int((c.longitude * precision).rounded())
             append(lat - prevLat)
             append(lon - prevLon)
             prevLat = lat

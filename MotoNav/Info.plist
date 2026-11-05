@@ -20,12 +20,12 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
-	<key>GoogleAPIKey</key>
-	<string>$(GOOGLE_API_KEY)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>MotoNav dùng vị trí để chỉ đường và rung báo trước khi rẽ.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>StadiaAPIKey</key>
+	<string>$(STADIA_API_KEY)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

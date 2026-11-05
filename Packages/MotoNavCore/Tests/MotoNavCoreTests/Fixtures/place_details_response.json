@@ -1,12 +1,17 @@
 {
-  "id": "ChIJ1",
-  "formattedAddress": "720A Điện Biên Phủ, Vinhomes Tân Cảng, Bình Thạnh, Hồ Chí Minh, Việt Nam",
-  "location": {
-    "latitude": 10.795,
-    "longitude": 106.7218
-  },
-  "displayName": {
-    "text": "Landmark 81",
-    "languageCode": "vi"
-  }
+  "geocoding": { "attribution": "https://stadiamaps.com/attribution/" },
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [106.7004, 10.7769] },
+      "properties": {
+        "gid": "openstreetmap:venue:node/456",
+        "layer": "venue",
+        "name": "Landmark Plaza",
+        "formatted_address_line": "5B Tôn Đức Thắng, Bến Nghé, Quận 1, Hồ Chí Minh",
+        "coarse_location": "Quận 1, Hồ Chí Minh, Việt Nam"
+      }
+    }
+  ]
 }

@@ -39,5 +39,5 @@ enum Fixture {
     }
 }
 
-let testConfig = GoogleConfig(apiKey: "TEST_KEY", bundleIdentifier: "com.namplt.motonav")
-let testPlace = Place(id: "ChIJ1", name: "Landmark 81", address: "Bình Thạnh", coordinate: Coordinate(10.7950, 106.7218))
+let testConfig = StadiaConfig(apiKey: "TEST_KEY")
+let testPlace = Place(id: "openstreetmap:venue:way/123", name: "Landmark 81", address: "Bình Thạnh", coordinate: Coordinate(10.7950, 106.7218))

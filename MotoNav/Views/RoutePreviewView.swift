@@ -51,6 +51,10 @@ struct RoutePreviewView: View {
                     .controlSize(.large)
                 }
                 .padding(.top, 6)
+
+                Text("Tuyến xe máy · © Stadia Maps © OpenStreetMap")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
             .padding()
         }

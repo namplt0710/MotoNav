@@ -112,7 +112,7 @@ final class NavigationSession {
     private func reroute(from fix: LocationFix, heading: Double?) {
         guard let destination = route?.destination else { return }
         guard let client = routesClient() else {
-            lastError = GoogleAPIError.missingAPIKey.localizedDescription
+            lastError = APIError.missingAPIKey.localizedDescription
             return
         }
         state = .rerouting

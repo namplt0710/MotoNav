@@ -7,7 +7,6 @@ struct WatchSearchView: View {
     @State private var results: [PlaceSuggestion] = []
     @State private var isLoading = false
     @State private var error: String?
-    @State private var sessionToken = PlacesClient.newSessionToken()
 
     var body: some View {
         List {
@@ -54,14 +53,14 @@ struct WatchSearchView: View {
         let text = query.trimmingCharacters(in: .whitespaces)
         guard text.count >= 2 else { return }
         guard let client = model.placesClient else {
-            error = GoogleAPIError.missingAPIKey.localizedDescription
+            error = APIError.missingAPIKey.localizedDescription
             return
         }
         isLoading = true
         error = nil
         defer { isLoading = false }
         do {
-            results = try await client.autocomplete(text, near: model.location.lastFix?.coordinate, sessionToken: sessionToken)
+            results = try await client.autocomplete(text, near: model.location.lastFix?.coordinate)
             if results.isEmpty { error = "Không tìm thấy địa điểm phù hợp." }
         } catch {
             AppLog.api.error("Watch autocomplete lỗi: \(error.localizedDescription, privacy: .public)")
@@ -74,8 +73,7 @@ struct WatchSearchView: View {
         error = nil
         defer { isLoading = false }
         do {
-            let place = try await model.details(for: suggestion, sessionToken: sessionToken)
-            sessionToken = PlacesClient.newSessionToken()
+            let place = try await model.place(for: suggestion)
             model.path.append(.preview(place))
         } catch {
             self.error = error.localizedDescription

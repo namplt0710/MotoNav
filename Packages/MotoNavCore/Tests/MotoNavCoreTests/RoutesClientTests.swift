@@ -5,87 +5,146 @@ import Testing
 struct RoutesClientTests {
     let origin = Coordinate(10.7725, 106.6980)
 
+    private func body(_ http: MockHTTP) throws -> [String: Any] {
+        let data = try #require(http.lastRequest?.httpBody)
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
     @Test func buildsRequest() async throws {
-        let http = try MockHTTP.fixture("routes_response")
+        let http = try MockHTTP.fixture("valhalla_route_response")
         _ = try await RoutesClient(config: testConfig, http: http).computeRoute(from: origin, heading: 45.4, to: testPlace)
         let r = try #require(http.lastRequest)
-        #expect(r.url?.absoluteString == "https://routes.googleapis.com/directions/v2:computeRoutes")
+        #expect(r.url?.absoluteString == "https://api.stadiamaps.com/route/v1")
         #expect(r.httpMethod == "POST")
-        #expect(r.value(forHTTPHeaderField: "X-Goog-Api-Key") == "TEST_KEY")
-        #expect(r.value(forHTTPHeaderField: "X-Ios-Bundle-Identifier") == "com.namplt.motonav")
+        #expect(r.value(forHTTPHeaderField: "Authorization") == "Stadia-Auth TEST_KEY")
         #expect(r.value(forHTTPHeaderField: "Content-Type") == "application/json")
-        #expect(r.value(forHTTPHeaderField: "X-Goog-FieldMask") == "routes.distanceMeters,routes.duration,routes.warnings,routes.legs.steps.distanceMeters,routes.legs.steps.staticDuration,routes.legs.steps.polyline.encodedPolyline,routes.legs.steps.navigationInstruction")
+        #expect(r.url?.query == nil)
         #expect(r.timeoutInterval == 15)
-        let body = http.lastBody
-        #expect(body.contains(#""travelMode":"TWO_WHEELER""#))
-        #expect(body.contains(#""routingPreference":"TRAFFIC_AWARE""#))
-        #expect(body.contains(#""languageCode":"vi""#))
-        #expect(body.contains(#""heading":45"#))
-        #expect(body.contains(#""placeId":"ChIJ1""#))
+
+        let json = try body(http)
+        #expect(json["costing"] as? String == "motorcycle")
+        #expect(json["language"] as? String == "vi-VN")
+        #expect(json["units"] as? String == "kilometers")
+        let options = try #require((json["costing_options"] as? [String: Any])?["motorcycle"] as? [String: Any])
+        #expect(options["use_highways"] as? Double == 0)
+        let locations = try #require(json["locations"] as? [[String: Any]])
+        #expect(locations.count == 2)
+        #expect(locations[0]["lat"] as? Double == 10.7725)
+        #expect(locations[0]["heading"] as? Int == 45)
+        #expect(locations[0]["type"] as? String == "break")
+        #expect(locations[1]["lat"] as? Double == 10.7950)
+        #expect(locations[1]["heading"] == nil)
     }
 
     @Test func omitsHeadingWhenNil() async throws {
-        let http = try MockHTTP.fixture("routes_response")
+        let http = try MockHTTP.fixture("valhalla_route_response")
         _ = try await RoutesClient(config: testConfig, http: http).computeRoute(from: origin, heading: nil, to: testPlace)
         #expect(!http.lastBody.contains("heading"))
     }
 
-    @Test func usesLatLngWhenNoPlaceId() async throws {
-        let http = try MockHTTP.fixture("routes_response")
-        var place = testPlace
-        place.id = ""
-        _ = try await RoutesClient(config: testConfig, http: http).computeRoute(from: origin, heading: nil, to: place)
-        let httpBody = try #require(http.lastRequest?.httpBody)
-        let json = try #require(try JSONSerialization.jsonObject(with: httpBody) as? [String: Any])
-        let destination = try #require(json["destination"] as? [String: Any])
-        #expect(destination["placeId"] == nil)
-        #expect(destination["location"] != nil)
+    @Test func customBaseURL() async throws {
+        let http = try MockHTTP.fixture("valhalla_route_response")
+        let config = StadiaConfig(apiKey: "K", baseURL: URL(string: "https://api-eu.stadiamaps.com")!)
+        _ = try await RoutesClient(config: config, http: http).computeRoute(from: origin, heading: nil, to: testPlace)
+        #expect(http.lastRequest?.url?.absoluteString == "https://api-eu.stadiamaps.com/route/v1")
     }
 
-    @Test func parsesFixture() async throws {
-        let http = try MockHTTP.fixture("routes_response")
-        let route = try await RoutesClient(config: testConfig, http: http).computeRoute(from: origin, heading: nil, to: testPlace)
-        #expect(route.steps.count == 3)
-        #expect(route.distanceMeters == 1234)
-        #expect(route.durationSeconds == 1234)
-        #expect(route.steps[1].durationSeconds == 95)
-        #expect(route.steps[1].maneuver == .turnRight)
-        #expect(route.steps[1].instruction == "Rẽ phải vào Nguyễn Huệ")
-        #expect(route.steps[2].maneuver == .unspecified)
-        #expect(route.steps[2].instruction == "")
-        #expect(route.steps[2].distanceMeters == 0)
-        #expect(route.warnings.count == 1)
-        #expect(route.destination == testPlace)
-        #expect(!PolylineCodec.decode(route.steps[0].encodedPolyline).isEmpty)
+    @Test func parsesRealValhallaResponse() async throws {
+        let http = try MockHTTP.fixture("valhalla_route_response")
+        let dto = try await RoutesClient(config: testConfig, http: http).computeRoute(from: origin, heading: nil, to: testPlace)
+        #expect(dto.steps.count == 14)
+        #expect(dto.steps.first?.maneuver == .depart)
+        #expect(dto.steps[1].maneuver == .turnLeft)
+        #expect(dto.steps[1].instruction == "Rẽ trái vào Lê Thánh Tôn/Đường Lê Thánh Tôn.")
+        #expect(dto.steps[1].distanceMeters == 152)
+        #expect(dto.steps[1].durationSeconds == 32)
+        #expect(dto.steps[2].maneuver == .turnRight)
+        #expect(dto.steps.contains { $0.maneuver == .uturnLeft })
+        #expect(dto.steps.contains { $0.maneuver == .roundaboutRight })
+        #expect(dto.distanceMeters == 5393)
+        #expect(dto.durationSeconds == 982)
+        #expect(dto.warnings.isEmpty)
+        #expect(dto.destination == testPlace)
+
+        let route = NavRoute(dto: dto)
+        #expect(abs(route.totalDistance - 5393) < 60)
+        #expect(abs(route.stepStartDistance[2] - 231) < 10)
+        #expect(GeoMath.distance(route.coordinates[0], origin) < 100)
+        #expect(GeoMath.distance(route.coordinates.last!, testPlace.coordinate) < 150)
     }
 
-    @Test func httpErrorMessage() async throws {
-        let http = MockHTTP(status: 403, json: #"{"error":{"code":403,"message":"API key not valid","status":"PERMISSION_DENIED"}}"#)
-        await #expect(throws: GoogleAPIError.http(status: 403, message: "API key not valid")) {
+    @Test func highwayWarning() throws {
+        let json = #"{"trip":{"summary":{"length":1,"time":60,"has_highway":true},"legs":[{"shape":"","maneuvers":[{"type":1,"instruction":"Đi","length":1,"time":60,"begin_shape_index":0,"end_shape_index":0}]}]}}"#
+        let response = try JSONDecoder().decode(ValhallaRouteResponse.self, from: Data(json.utf8))
+        let dto = try RoutesClient.makeRoute(response, destination: testPlace)
+        #expect(dto.warnings.contains { $0.contains("cao tốc") })
+    }
+
+    @Test(arguments: [442, 171, 154])
+    func noRouteErrors(code: Int) async throws {
+        let http = MockHTTP(status: 400, json: #"{"error_code":\#(code),"error":"No path could be found for input","status_code":400,"status":"Bad Request"}"#)
+        await #expect(throws: APIError.noRoute) {
             try await RoutesClient(config: testConfig, http: http).computeRoute(from: origin, heading: nil, to: testPlace)
         }
     }
 
-    @Test func emptyRoutes() async throws {
-        for json in [#"{"routes":[]}"#, "{}"] {
-            await #expect(throws: GoogleAPIError.noRoute) {
+    @Test func httpErrorMessage() async throws {
+        let http = MockHTTP(status: 401, json: #"{"message":"Invalid API key"}"#)
+        await #expect(throws: APIError.http(status: 401, message: "Invalid API key")) {
+            try await RoutesClient(config: testConfig, http: http).computeRoute(from: origin, heading: nil, to: testPlace)
+        }
+    }
+
+    @Test func emptyTrip() async throws {
+        for json in [#"{"trip":{"legs":[]}}"#, "{}", #"{"trip":{"legs":[{"maneuvers":[{"type":4}]}]}}"#] {
+            await #expect(throws: APIError.noRoute) {
                 try await RoutesClient(config: testConfig, http: MockHTTP(json: json)).computeRoute(from: origin, heading: nil, to: testPlace)
             }
         }
     }
 
     @Test func missingKey() async throws {
-        let http = try MockHTTP.fixture("routes_response")
-        await #expect(throws: GoogleAPIError.missingAPIKey) {
-            try await RoutesClient(config: GoogleConfig(apiKey: "", bundleIdentifier: "x"), http: http).computeRoute(from: origin, heading: nil, to: testPlace)
+        let http = try MockHTTP.fixture("valhalla_route_response")
+        await #expect(throws: APIError.missingAPIKey) {
+            try await RoutesClient(config: StadiaConfig(apiKey: ""), http: http).computeRoute(from: origin, heading: nil, to: testPlace)
         }
         #expect(http.requests.isEmpty)
     }
 
-    @Test func durationParsing() {
-        #expect(GoogleDuration.seconds("95s") == 95)
-        #expect(GoogleDuration.seconds("1234s") == 1234)
-        #expect(GoogleDuration.seconds("12.6s") == 13)
-        #expect(GoogleDuration.seconds(nil) == 0)
+    @Test func valhallaManeuverTypes() {
+        let expected: [Int: Maneuver?] = [
+            1: .depart, 2: .depart, 4: nil, 5: nil, 6: nil, 7: .nameChange, 8: .straight,
+            9: .turnSlightRight, 10: .turnRight, 11: .turnSharpRight, 12: .uturnRight, 13: .uturnLeft,
+            14: .turnSharpLeft, 15: .turnLeft, 16: .turnSlightLeft, 18: .rampRight, 21: .rampLeft,
+            23: .forkRight, 24: .forkLeft, 25: .merge, 26: .roundaboutRight, 27: .unspecified, 28: .ferry, 99: .unspecified,
+        ]
+        for (type, maneuver) in expected {
+            #expect(Maneuver(valhallaType: type) == maneuver, "type \(type)")
+        }
+    }
+}
+
+struct RealRouteNavigationTests {
+    @Test func cuesAlongRealRoute() async throws {
+        let http = try MockHTTP.fixture("valhalla_route_response")
+        let dto = try await RoutesClient(config: testConfig, http: http).computeRoute(from: Coordinate(10.7725, 106.6980), heading: nil, to: testPlace)
+        let route = NavRoute(dto: dto)
+        var engine = NavigationEngine(route: route)
+        var policy = HapticPolicy()
+        var cues: [HapticCue] = []
+        var d = 0.0, t = 0.0
+        while d <= route.totalDistance + 10 {
+            let s = engine.update(onRoute(route, d, t: t))
+            #expect(!s.isOffRoute)
+            cues += policy.cues(for: s, settings: NavSettings())
+            d += 10
+            t += 1.5
+        }
+        #expect(cues.first == .early(.left))
+        #expect(cues.last == .arrived)
+        #expect(cues.filter { $0 == .arrived }.count == 1)
+        #expect(cues.contains(.now(.right)))
+        let actionable = dto.steps.dropFirst().filter { $0.maneuver.hapticKind != .none }.count
+        #expect(cues.filter { if case .now = $0 { true } else { false } }.count == actionable)
     }
 }

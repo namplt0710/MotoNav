@@ -10,7 +10,6 @@ final class SearchViewModel {
     private(set) var suggestions: [PlaceSuggestion] = []
     private(set) var isSearching = false
     private(set) var error: String?
-    private(set) var sessionToken = PlacesClient.newSessionToken()
 
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private let client: PlacesClient?
@@ -36,7 +35,7 @@ final class SearchViewModel {
             return
         }
         guard let client else {
-            error = GoogleAPIError.missingAPIKey.localizedDescription
+            error = APIError.missingAPIKey.localizedDescription
             return
         }
         task = Task { [weak self] in
@@ -45,7 +44,7 @@ final class SearchViewModel {
             isSearching = true
             defer { isSearching = false }
             do {
-                let result = try await client.autocomplete(text, near: near(), sessionToken: sessionToken)
+                let result = try await client.autocomplete(text, near: near())
                 guard !Task.isCancelled else { return }
                 suggestions = result
                 error = result.isEmpty ? "Không tìm thấy địa điểm phù hợp." : nil
@@ -62,6 +61,5 @@ final class SearchViewModel {
         query = ""
         suggestions = []
         error = nil
-        sessionToken = PlacesClient.newSessionToken()
     }
 }

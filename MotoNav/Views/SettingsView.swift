@@ -27,17 +27,22 @@ struct SettingsView: View {
                     status("Đang kết nối", model.connectivity.isReachable)
                 }
 
-                Section("Google API") {
+                Section("Stadia Maps") {
                     if let masked = AppConfig.maskedKey {
                         LabeledContent("API key", value: "Đã cấu hình (\(masked))")
                     } else {
                         LabeledContent("API key") {
                             Text("Thiếu key").foregroundStyle(.red)
                         }
-                        Text("Tạo Config/Secrets.xcconfig với GOOGLE_API_KEY rồi chạy lại xcodegen generate.")
+                        Text("Điền STADIA_API_KEY trong Config/Secrets.xcconfig rồi chạy lại xcodegen generate.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
+                }
+
+                Section {
+                    Link("Dữ liệu tuyến đường và tìm kiếm: © Stadia Maps © OpenStreetMap", destination: URL(string: "https://stadiamaps.com/attribution/")!)
+                        .font(.footnote)
                 }
 
                 Section("Vị trí") {

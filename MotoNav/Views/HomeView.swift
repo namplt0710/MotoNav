@@ -29,7 +29,7 @@ struct HomeView: View {
             }
             .overlay(alignment: .top) {
                 if !model.hasAPIKey {
-                    Label("Thiếu Google API key", systemImage: "exclamationmark.triangle.fill")
+                    Label("Thiếu Stadia Maps API key", systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline.bold())
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)

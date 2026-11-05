@@ -36,6 +36,32 @@ public enum Maneuver: String, Codable, Hashable, Sendable, CaseIterable {
         self = googleValue.flatMap(Maneuver.init(rawValue:)) ?? .unspecified
     }
 
+    /// Mã `maneuvers[].type` của Valhalla (Stadia Maps). Trả nil cho maneuver "tới nơi".
+    public init?(valhallaType type: Int) {
+        switch type {
+        case 1, 2, 3: self = .depart
+        case 4, 5, 6: return nil
+        case 7: self = .nameChange
+        case 8, 17, 22: self = .straight
+        case 9: self = .turnSlightRight
+        case 10: self = .turnRight
+        case 11: self = .turnSharpRight
+        case 12: self = .uturnRight
+        case 13: self = .uturnLeft
+        case 14: self = .turnSharpLeft
+        case 15: self = .turnLeft
+        case 16: self = .turnSlightLeft
+        case 18, 20: self = .rampRight
+        case 19, 21: self = .rampLeft
+        case 23: self = .forkRight
+        case 24: self = .forkLeft
+        case 25, 37, 38: self = .merge
+        case 26: self = .roundaboutRight
+        case 28: self = .ferry
+        default: self = .unspecified
+        }
+    }
+
     public var symbolName: String {
         switch self {
         case .turnLeft, .turnSharpLeft: "arrow.turn.up.left"

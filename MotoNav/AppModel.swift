@@ -39,7 +39,7 @@ final class AppModel {
     static let watchRerouteGrace: TimeInterval = 20
 
     init() {
-        let config = AppConfig.googleAPIKey.map { GoogleConfig(apiKey: $0, bundleIdentifier: AppConfig.bundleIdentifier) }
+        let config = AppConfig.stadiaAPIKey.map { StadiaConfig(apiKey: $0) }
         routesClient = config.map { RoutesClient(config: $0) }
         placesClient = config.map { PlacesClient(config: $0) }
         let settings = Self.loadSettings()
@@ -64,10 +64,10 @@ final class AppModel {
     // MARK: Search & preview
 
     func choose(_ suggestion: PlaceSuggestion, search: SearchViewModel) async {
-        guard let placesClient else { routeError = GoogleAPIError.missingAPIKey.localizedDescription; return }
+        guard let placesClient else { routeError = APIError.missingAPIKey.localizedDescription; return }
         routeError = nil
         do {
-            let place = try await placesClient.details(placeId: suggestion.placeId, sessionToken: search.sessionToken)
+            let place = try await placesClient.place(for: suggestion)
             search.finishSession()
             await choose(place)
         } catch {
@@ -83,7 +83,7 @@ final class AppModel {
     }
 
     func computeRoute(to place: Place) async {
-        guard let routesClient else { routeError = GoogleAPIError.missingAPIKey.localizedDescription; return }
+        guard let routesClient else { routeError = APIError.missingAPIKey.localizedDescription; return }
         routeError = nil
         phase = .loadingRoute(place)
         do {

@@ -9,7 +9,7 @@ struct WatchHomeView: View {
         NavigationStack(path: $model.path) {
             List {
                 if !model.hasAPIKey {
-                    Label("Thiếu Google API key", systemImage: "exclamationmark.triangle.fill")
+                    Label("Thiếu Stadia Maps API key", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
                         .font(.footnote)
                 }
