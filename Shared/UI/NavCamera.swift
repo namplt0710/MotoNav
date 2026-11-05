@@ -7,9 +7,11 @@ enum NavCamera {
         var base: Double
         var perMetrePerSecond: Double
         var max: Double
+        var pitch: Double = 0
 
         static let watch = Zoom(base: 250, perMetrePerSecond: 15, max: 700)
-        static let phone = Zoom(base: 500, perMetrePerSecond: 30, max: 1400)
+        // Nghiêng 3D giống app chỉ đường: thấy xa phía trước, nhà có khối.
+        static let phone = Zoom(base: 450, perMetrePerSecond: 25, max: 1200, pitch: 55)
     }
 
     static func camera(for s: NavSnapshot, speed: Double, zoom: Zoom = .watch) -> MapCamera {
@@ -17,7 +19,7 @@ enum NavCamera {
             centerCoordinate: s.snappedCoordinate.clCoordinate,
             distance: min(max(zoom.base + max(speed, 0) * zoom.perMetrePerSecond, zoom.base), zoom.max),
             heading: s.displayHeading,
-            pitch: 0
+            pitch: zoom.pitch
         )
     }
 
@@ -54,7 +56,10 @@ struct NavCameraTracker {
         last = s
         var camera = NavCamera.camera(for: s, speed: speed, zoom: zoom)
         if let center { camera.centerCoordinate = center.clCoordinate }
-        if !headingUp { camera.heading = 0 }
+        if !headingUp {
+            camera.heading = 0
+            camera.pitch = 0
+        }
         position = .camera(camera)
         return true
     }

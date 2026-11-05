@@ -71,12 +71,16 @@ struct PhoneNavigationView: View {
                 if let s = session.snapshot {
                     let parts = route.split(atDistance: s.progressMeters)
                     MapPolyline(coordinates: parts.traveled.map(\.clCoordinate))
-                        .stroke(.gray.opacity(0.6), lineWidth: 8)
+                        .stroke(Color(white: 0.55).opacity(0.7), style: Self.routeStyle(9))
                     MapPolyline(coordinates: parts.remaining.map(\.clCoordinate))
-                        .stroke(.blue, lineWidth: 8)
+                        .stroke(Self.routeOutline, style: Self.routeStyle(13))
+                    MapPolyline(coordinates: parts.remaining.map(\.clCoordinate))
+                        .stroke(Self.routeFill, style: Self.routeStyle(9))
                 } else {
                     MapPolyline(coordinates: route.coordinates.map(\.clCoordinate))
-                        .stroke(.blue, lineWidth: 8)
+                        .stroke(Self.routeOutline, style: Self.routeStyle(13))
+                    MapPolyline(coordinates: route.coordinates.map(\.clCoordinate))
+                        .stroke(Self.routeFill, style: Self.routeStyle(9))
                 }
                 Marker(route.destination.name, systemImage: Maneuver.arrivalSymbolName, coordinate: route.destination.coordinate.clCoordinate)
                     .tint(.red)
@@ -89,11 +93,22 @@ struct PhoneNavigationView: View {
                 UserAnnotation()
             }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(
+            elevation: .realistic,
+            pointsOfInterest: .including([.gasStation, .parking, .hospital, .police, .pharmacy, .atm, .cafe, .restaurant, .store]),
+            showsTraffic: true
+        ))
         .mapControls {}
         .onMapCameraChange(frequency: .continuous) { context in
             mapHeading = context.camera.heading
         }
+    }
+
+    private static let routeFill = Color(red: 0.16, green: 0.52, blue: 1.0)
+    private static let routeOutline = Color(red: 0.05, green: 0.27, blue: 0.70)
+
+    private static func routeStyle(_ width: CGFloat) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
     }
 
     private var mapButtons: some View {
