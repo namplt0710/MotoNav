@@ -59,6 +59,7 @@ public struct NavigationEngine: Sendable {
             nextStepIndex: next.index,
             distanceToNextStep: next.distance,
             nextActionableStepIndex: actionable.index,
+            nextActionableKind: actionable.index.map { route.steps[$0].maneuver.hapticKind } ?? .none,
             distanceToNextActionable: actionable.distance,
             isOffRoute: isOffRoute && !arrived,
             hasArrived: arrived,

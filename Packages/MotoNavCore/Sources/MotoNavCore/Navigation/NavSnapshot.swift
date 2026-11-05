@@ -15,6 +15,7 @@ public struct NavSnapshot: Sendable, Hashable {
     public var distanceToNextStep: Double
 
     public var nextActionableStepIndex: Int?
+    public var nextActionableKind: HapticKind
     public var distanceToNextActionable: Double
 
     public var isOffRoute: Bool
@@ -25,7 +26,7 @@ public struct NavSnapshot: Sendable, Hashable {
         progressMeters: Double = 0, remainingMeters: Double = 0, remainingSeconds: Double = 0, eta: Date = Date(),
         snappedCoordinate: Coordinate = Coordinate(0, 0), distanceFromRoute: Double = 0, routeBearing: Double = 0,
         currentStepIndex: Int = 0, nextStepIndex: Int? = nil, distanceToNextStep: Double = 0,
-        nextActionableStepIndex: Int? = nil, distanceToNextActionable: Double = 0,
+        nextActionableStepIndex: Int? = nil, nextActionableKind: HapticKind = .none, distanceToNextActionable: Double = 0,
         isOffRoute: Bool = false, hasArrived: Bool = false, displayHeading: Double = 0
     ) {
         self.progressMeters = progressMeters
@@ -39,6 +40,7 @@ public struct NavSnapshot: Sendable, Hashable {
         self.nextStepIndex = nextStepIndex
         self.distanceToNextStep = distanceToNextStep
         self.nextActionableStepIndex = nextActionableStepIndex
+        self.nextActionableKind = nextActionableKind
         self.distanceToNextActionable = distanceToNextActionable
         self.isOffRoute = isOffRoute
         self.hasArrived = hasArrived
