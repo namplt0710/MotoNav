@@ -59,3 +59,24 @@ public struct NavRoute: Sendable {
         return max(end - stepStartDistance[i], 0)
     }
 }
+
+extension NavRoute {
+    public func coordinate(atDistance distance: Double) -> Coordinate {
+        guard segmentCount > 0 else { return coordinates[0] }
+        let d = min(max(distance, 0), totalDistance)
+        var i = 0
+        while i < segmentCount - 1 && cumulative[i + 1] < d { i += 1 }
+        let len = segmentLength(i)
+        let t = len > 0 ? (d - cumulative[i]) / len : 0
+        let a = coordinates[i], b = coordinates[i + 1]
+        return Coordinate(latitude: a.latitude + t * (b.latitude - a.latitude), longitude: a.longitude + t * (b.longitude - a.longitude))
+    }
+
+    public func bearing(atDistance distance: Double) -> Double {
+        guard segmentCount > 0 else { return 0 }
+        let d = min(max(distance, 0), totalDistance)
+        var i = 0
+        while i < segmentCount - 1 && cumulative[i + 1] <= d { i += 1 }
+        return GeoMath.bearing(coordinates[i], coordinates[i + 1])
+    }
+}
