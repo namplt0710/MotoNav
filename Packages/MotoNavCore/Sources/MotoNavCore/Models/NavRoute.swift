@@ -80,3 +80,14 @@ extension NavRoute {
         return GeoMath.bearing(coordinates[i], coordinates[i + 1])
     }
 }
+
+extension NavRoute {
+    /// Tách tuyến tại quãng đã đi: phần đã qua (kết thúc ở điểm hiện tại) và phần còn lại (bắt đầu ở điểm hiện tại).
+    public func split(atDistance distance: Double) -> (traveled: [Coordinate], remaining: [Coordinate]) {
+        guard segmentCount > 0 else { return ([], coordinates) }
+        let d = min(max(distance, 0), totalDistance)
+        let here = coordinate(atDistance: d)
+        let next = cumulative.firstIndex { $0 > d } ?? coordinates.count
+        return (Array(coordinates[..<next]) + [here], [here] + Array(coordinates[next...]))
+    }
+}

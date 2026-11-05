@@ -3,10 +3,19 @@ import MotoNavCore
 import SwiftUI
 
 enum NavCamera {
-    static func camera(for s: NavSnapshot, speed: Double) -> MapCamera {
+    struct Zoom {
+        var base: Double
+        var perMetrePerSecond: Double
+        var max: Double
+
+        static let watch = Zoom(base: 250, perMetrePerSecond: 15, max: 700)
+        static let phone = Zoom(base: 500, perMetrePerSecond: 30, max: 1400)
+    }
+
+    static func camera(for s: NavSnapshot, speed: Double, zoom: Zoom = .watch) -> MapCamera {
         MapCamera(
             centerCoordinate: s.snappedCoordinate.clCoordinate,
-            distance: min(max(250 + max(speed, 0) * 15, 250), 700),
+            distance: min(max(zoom.base + max(speed, 0) * zoom.perMetrePerSecond, zoom.base), zoom.max),
             heading: s.displayHeading,
             pitch: 0
         )
@@ -35,13 +44,14 @@ enum NavCamera {
 }
 
 struct NavCameraTracker {
+    var zoom: NavCamera.Zoom = .watch
     private(set) var position: MapCameraPosition = .automatic
     private var last: NavSnapshot?
 
     mutating func update(_ s: NavSnapshot?, speed: Double) -> Bool {
         guard let s, NavCamera.shouldUpdate(from: last, to: s) else { return false }
         last = s
-        position = .camera(NavCamera.camera(for: s, speed: speed))
+        position = .camera(NavCamera.camera(for: s, speed: speed, zoom: zoom))
         return true
     }
 }

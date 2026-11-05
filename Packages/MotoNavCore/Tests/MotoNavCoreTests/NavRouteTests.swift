@@ -39,3 +39,21 @@ struct NavRouteTests {
         #expect(route.totalDistance == 0)
     }
 }
+
+struct NavRouteSplitTests {
+    let route = TestRoutes.lShape()
+
+    @Test func splitsAtProgress() {
+        let (traveled, remaining) = route.split(atDistance: 650)
+        #expect(traveled.first == route.coordinates.first)
+        #expect(remaining.last == route.coordinates.last)
+        #expect(traveled.last == remaining.first)
+        #expect(GeoMath.distance(traveled.last!, route.coordinate(atDistance: 650)) < 0.01)
+        #expect(traveled.count + remaining.count == route.coordinates.count + 2)
+    }
+
+    @Test func splitAtEnds() {
+        #expect(route.split(atDistance: 0).traveled.count == 2)
+        #expect(route.split(atDistance: route.totalDistance + 50).remaining.count == 1)
+    }
+}

@@ -52,7 +52,7 @@ struct ManeuverBanner: View {
             VStack(spacing: 2) {
                 HStack(spacing: 6) {
                     Image(systemName: info.symbolName)
-                        .font(.system(size: large ? 48 : 36, weight: .bold))
+                        .font(.system(size: large ? 48 : 30, weight: .bold))
                     Text(info.distanceText)
                         .font(large ? .title.bold() : .title3.bold())
                         .minimumScaleFactor(0.6)
@@ -61,7 +61,9 @@ struct ManeuverBanner: View {
                 Text(info.instruction)
                     .font(large ? .body : .footnote)
                     .lineLimit(large ? 3 : 2)
+                    .minimumScaleFactor(0.85)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
         } else {
@@ -72,9 +74,12 @@ struct ManeuverBanner: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(info.distanceText)
                         .font(.largeTitle.bold())
+                        .monospacedDigit()
                     Text(info.instruction)
                         .font(.headline)
-                        .lineLimit(2)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }

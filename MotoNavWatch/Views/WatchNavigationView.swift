@@ -52,21 +52,20 @@ struct WatchNavigationView: View {
                 footer
             }
         } else {
-            GeometryReader { geo in
-                VStack(spacing: 2) {
-                    ManeuverBanner(info: info, compact: true)
-                        .frame(height: geo.size.height * 0.4)
-                    map(route)
-                        .clipShape(.rect(cornerRadius: 12))
-                        .overlay(alignment: .top) { statusCapsule }
-                        .overlay(alignment: .bottom) {
-                            footer
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                                .background(.black.opacity(0.6), in: .capsule)
-                                .padding(.bottom, 4)
-                        }
-                }
+            VStack(spacing: 4) {
+                ManeuverBanner(info: info, compact: true)
+                    .fixedSize(horizontal: false, vertical: true)
+                map(route)
+                    .safeAreaPadding(.bottom, 24)
+                    .clipShape(.rect(cornerRadius: 12))
+                    .overlay(alignment: .top) { statusCapsule }
+                    .overlay(alignment: .bottom) {
+                        footer
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(.black.opacity(0.6), in: .capsule)
+                            .padding(.bottom, 4)
+                    }
             }
             .ignoresSafeArea(edges: .bottom)
         }
@@ -74,8 +73,16 @@ struct WatchNavigationView: View {
 
     private func map(_ route: NavRoute) -> some View {
         Map(position: $camera, interactionModes: []) {
-            MapPolyline(coordinates: route.coordinates.map(\.clCoordinate))
-                .stroke(.blue, lineWidth: 5)
+            if let s = session.snapshot {
+                let parts = route.split(atDistance: s.progressMeters)
+                MapPolyline(coordinates: parts.traveled.map(\.clCoordinate))
+                    .stroke(.gray.opacity(0.6), lineWidth: 5)
+                MapPolyline(coordinates: parts.remaining.map(\.clCoordinate))
+                    .stroke(.blue, lineWidth: 5)
+            } else {
+                MapPolyline(coordinates: route.coordinates.map(\.clCoordinate))
+                    .stroke(.blue, lineWidth: 5)
+            }
             if let s = session.snapshot {
                 Annotation("", coordinate: s.snappedCoordinate.clCoordinate) {
                     Image(systemName: "location.north.fill")
@@ -89,6 +96,7 @@ struct WatchNavigationView: View {
                 .tint(.red)
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .mapControls {}
     }
 
     @ViewBuilder

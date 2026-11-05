@@ -5,15 +5,20 @@ import SwiftUI
 struct PhoneNavigationView: View {
     @Environment(AppModel.self) private var model
     @State private var camera: MapCameraPosition = .userLocation(followsHeading: true, fallback: .automatic)
-    @State private var tracker = NavCameraTracker()
+    @State private var tracker = NavCameraTracker(zoom: .phone)
     @State private var confirmEnd = false
 
     private var session: NavigationSession { model.session }
 
     var body: some View {
         ZStack(alignment: .top) {
-            map
-                .ignoresSafeArea()
+            GeometryReader { geo in
+                // Đẩy tâm camera xuống ~2/3 màn hình để thấy nhiều đường phía trước.
+                map
+                    .safeAreaPadding(.top, geo.size.height * 0.38)
+                    .safeAreaPadding(.bottom, 150)
+            }
+            .ignoresSafeArea()
 
             VStack(spacing: 8) {
                 if let route = session.route {
@@ -56,8 +61,16 @@ struct PhoneNavigationView: View {
     private var map: some View {
         Map(position: $camera, interactionModes: []) {
             if let route = session.route {
-                MapPolyline(coordinates: route.coordinates.map(\.clCoordinate))
-                    .stroke(.blue, lineWidth: 8)
+                if let s = session.snapshot {
+                    let parts = route.split(atDistance: s.progressMeters)
+                    MapPolyline(coordinates: parts.traveled.map(\.clCoordinate))
+                        .stroke(.gray.opacity(0.6), lineWidth: 8)
+                    MapPolyline(coordinates: parts.remaining.map(\.clCoordinate))
+                        .stroke(.blue, lineWidth: 8)
+                } else {
+                    MapPolyline(coordinates: route.coordinates.map(\.clCoordinate))
+                        .stroke(.blue, lineWidth: 8)
+                }
                 Marker(route.destination.name, systemImage: Maneuver.arrivalSymbolName, coordinate: route.destination.coordinate.clCoordinate)
                     .tint(.red)
             }
@@ -74,6 +87,7 @@ struct PhoneNavigationView: View {
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .mapControls {}
     }
 
     private var bottomBar: some View {
