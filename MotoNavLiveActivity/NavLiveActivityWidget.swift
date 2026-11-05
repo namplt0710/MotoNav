@@ -6,11 +6,12 @@ import WidgetKit
 struct NavLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: NavActivityAttributes.self) { context in
-            LockScreenView(state: context.state, destination: context.attributes.destinationName)
+            LockScreenView(state: context.state, destination: context.attributes.destinationName, isStale: context.isStale)
                 .activityBackgroundTint(.black.opacity(0.75))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let state = context.state
+            let stale = context.isStale
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     ManeuverIcon(state: state, size: 36)
@@ -23,7 +24,7 @@ struct NavLiveActivityWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(state.isRerouting ? "Đang tính lại tuyến…" : state.instruction)
+                        Text(stale ? stoppedText : state.isRerouting ? "Đang tính lại tuyến…" : state.instruction)
                             .font(.headline)
                             .lineLimit(2)
                         Text(summary(state))
@@ -60,9 +61,12 @@ private struct ManeuverIcon: View {
     }
 }
 
+private let stoppedText = "MotoNav đã ngừng dẫn đường. Mở app để tiếp tục."
+
 private struct LockScreenView: View {
     let state: NavActivityAttributes.ContentState
     let destination: String
+    var isStale = false
 
     var body: some View {
         HStack(spacing: 16) {
@@ -72,13 +76,14 @@ private struct LockScreenView: View {
                 Text(NavFormatters.distance(state.distanceToManeuver))
                     .font(.largeTitle.bold())
                     .monospacedDigit()
-                Text(state.isRerouting ? "Đang tính lại tuyến…" : state.instruction)
+                Text(isStale ? stoppedText : state.isRerouting ? "Đang tính lại tuyến…" : state.instruction)
                     .font(.headline)
                     .lineLimit(2)
                 Text(summary(state))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+            .opacity(isStale ? 0.6 : 1)
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)

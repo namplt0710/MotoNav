@@ -1,6 +1,7 @@
 import Foundation
 import MotoNavCore
 import Observation
+import UIKit
 
 @Observable
 final class AppModel {
@@ -49,11 +50,15 @@ final class AppModel {
         session.settings = settings
         wireSession()
         wireConnectivity()
+        NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.liveActivity.endAllBeforeTermination() }
+        }
     }
 
     var hasAPIKey: Bool { routesClient != nil }
 
     func bootstrap() async {
+        if !session.isActive { await LiveActivityController.endAll() }
         connectivity.activate()
         location.requestAuthorization()
         favorites = await store.favorites

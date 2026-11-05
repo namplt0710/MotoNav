@@ -10,6 +10,13 @@ final class LiveActivityController {
 
     static let minDistanceChange = 20
     static let minInterval: TimeInterval = 3
+    /// App còn sống thì cứ 2 phút đẩy lại một lần; quá 5 phút không cập nhật (app đã chết) thì Live Activity hiện "đã dừng".
+    static let heartbeat: TimeInterval = 120
+    static let staleAfter: TimeInterval = 300
+
+    private static func content(_ state: NavActivityAttributes.ContentState) -> ActivityContent<NavActivityAttributes.ContentState> {
+        ActivityContent(state: state, staleDate: Date().addingTimeInterval(staleAfter))
+    }
 
     func start(route: NavRoute) {
         end(arrived: false)
@@ -22,7 +29,7 @@ final class LiveActivityController {
         do {
             activity = try Activity.request(
                 attributes: NavActivityAttributes(destinationName: route.destination.name),
-                content: ActivityContent(state: state, staleDate: nil),
+                content: Self.content(state),
                 pushType: nil
             )
             lastState = state
@@ -41,7 +48,8 @@ final class LiveActivityController {
         let stepChanged = info.stepIndex != lastStep
         let reroutingChanged = state.isRerouting != lastState?.isRerouting
         let distanceChanged = abs(state.distanceToManeuver - (lastState?.distanceToManeuver ?? .max / 2)) >= Self.minDistanceChange
-        guard force || stepChanged || reroutingChanged || distanceChanged else { return }
+        let heartbeatDue = now.timeIntervalSince(lastUpdate) >= Self.heartbeat
+        guard force || stepChanged || reroutingChanged || distanceChanged || heartbeatDue else { return }
         guard force || now.timeIntervalSince(lastUpdate) >= Self.minInterval else { return }
 
         lastState = state
@@ -49,7 +57,7 @@ final class LiveActivityController {
         lastUpdate = now
         let id = activity.id
         Task.detached {
-            await Self.find(id)?.update(ActivityContent(state: state, staleDate: nil))
+            await Self.find(id)?.update(Self.content(state))
         }
     }
 
@@ -64,6 +72,24 @@ final class LiveActivityController {
         Task.detached {
             await Self.find(id)?.end(content, dismissalPolicy: policy)
         }
+    }
+
+    /// Tắt mọi Live Activity của app, kể cả cái còn sót từ lần chạy trước (app bị tắt giữa chừng).
+    nonisolated static func endAll() async {
+        for activity in Activity<NavActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
+    /// Gọi khi app sắp bị tắt: chờ tối đa 2 s cho việc tắt xong vì sau đó tiến trình bị huỷ.
+    func endAllBeforeTermination() {
+        activity = nil
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            await Self.endAll()
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 2)
     }
 
     private nonisolated static func find(_ id: String) -> Activity<NavActivityAttributes>? {
