@@ -1,0 +1,170 @@
+import MotoNavCore
+import SwiftUI
+
+struct SearchPanel: View {
+    @Environment(AppModel.self) private var model
+    @State private var search: SearchViewModel?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let search {
+                SearchField(search: search)
+                    .padding([.horizontal, .top])
+                    .padding(.bottom, 8)
+                content(search)
+            }
+        }
+        .task {
+            if search == nil {
+                let location = model.location
+                search = SearchViewModel(client: model.placesClient, near: { location.lastFix?.coordinate })
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ search: SearchViewModel) -> some View {
+        List {
+            if let error = model.routeError {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+            if search.isActive {
+                if let error = search.error {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(search.suggestions) { suggestion in
+                    Button {
+                        Task { await model.choose(suggestion, search: search) }
+                    } label: {
+                        SuggestionRow(suggestion: suggestion)
+                    }
+                    .tint(.primary)
+                }
+            } else {
+                if let watchRoute = model.watchRoute {
+                    Section("Tuyến từ đồng hồ") {
+                        Button {
+                            model.startWatchRoute()
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading) {
+                                    Text(watchRoute.destination.name).bold()
+                                    Text(NavFormatters.routeSummary(watchRoute))
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: "applewatch")
+                            }
+                        }
+                        .tint(.primary)
+                    }
+                }
+                placeSection("Yêu thích", places: model.favorites, icon: "star.fill", empty: "Vuốt trái trên một địa điểm để thêm vào Yêu thích.")
+                placeSection("Gần đây", places: model.recents, icon: "clock", empty: "Chưa có địa điểm nào.")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.immediately)
+    }
+
+    @ViewBuilder
+    private func placeSection(_ title: String, places: [Place], icon: String, empty: String) -> some View {
+        Section(title) {
+            if places.isEmpty {
+                Text(empty)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(places) { place in
+                Button {
+                    Task { await model.choose(place) }
+                } label: {
+                    PlaceRow(place: place, icon: icon)
+                }
+                .tint(.primary)
+                .swipeActions(edge: .trailing) {
+                    let favorite = model.isFavorite(place)
+                    Button(favorite ? "Bỏ thích" : "Yêu thích", systemImage: favorite ? "star.slash" : "star") {
+                        Task { await model.toggleFavorite(place) }
+                    }
+                    .tint(.yellow)
+                }
+            }
+        }
+    }
+}
+
+private struct SearchField: View {
+    @Bindable var search: SearchViewModel
+
+    var body: some View {
+        HStack {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("Tìm điểm đến", text: $search.query)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+            if search.isSearching {
+                ProgressView()
+            } else if !search.query.isEmpty {
+                Button("Xoá", systemImage: "xmark.circle.fill") { search.query = "" }
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(10)
+        .background(.quaternary, in: .rect(cornerRadius: 12))
+    }
+}
+
+private struct SuggestionRow: View {
+    let suggestion: PlaceSuggestion
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(suggestion.mainText).bold()
+                if !suggestion.secondaryText.isEmpty {
+                    Text(suggestion.secondaryText)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer()
+            if let d = suggestion.distanceMeters {
+                Text(NavFormatters.distance(d))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct PlaceRow: View {
+    let place: Place
+    let icon: String
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(place.name).bold()
+                if !place.address.isEmpty {
+                    Text(place.address)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        } icon: {
+            Image(systemName: icon)
+                .foregroundStyle(icon == "star.fill" ? .yellow : .secondary)
+        }
+    }
+}

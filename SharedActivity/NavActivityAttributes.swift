@@ -1,7 +1,7 @@
 import ActivityKit
 import Foundation
 
-struct NavActivityAttributes: ActivityAttributes {
+nonisolated struct NavActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var symbolName: String
         var instruction: String
