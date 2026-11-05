@@ -23,12 +23,11 @@ struct ValhallaRouteRequest: Encodable {
     let locations: [Location]
     let costing = "motorcycle"
     let costingOptions = CostingOptions(motorcycle: MotorcycleOptions(useHighways: 0))
-    let language = "vi-VN"
     let units = "kilometers"
     let id = "motonav"
 
     enum CodingKeys: String, CodingKey {
-        case locations, costing, language, units, id
+        case locations, costing, units, id
         case costingOptions = "costing_options"
     }
 }
@@ -60,15 +59,27 @@ struct ValhallaRouteResponse: Decodable {
     }
 
     struct Maneuver: Decodable {
+        struct Sign: Decodable {
+            struct Element: Decodable { let text: String? }
+            let exitTowardElements: [Element]?
+
+            enum CodingKeys: String, CodingKey { case exitTowardElements = "exit_toward_elements" }
+        }
+
         let type: Int?
         let instruction: String?
+        let streetNames: [String]?
+        let roundaboutExitCount: Int?
+        let sign: Sign?
         let length: Double?
         let time: Double?
         let beginShapeIndex: Int?
         let endShapeIndex: Int?
 
         enum CodingKeys: String, CodingKey {
-            case type, instruction, length, time
+            case type, instruction, length, time, sign
+            case streetNames = "street_names"
+            case roundaboutExitCount = "roundabout_exit_count"
             case beginShapeIndex = "begin_shape_index"
             case endShapeIndex = "end_shape_index"
         }

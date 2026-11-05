@@ -55,13 +55,13 @@ struct StadiaTransport: Sendable {
         }
     }
 
-    /// Valhalla: {"error_code":442,"error":"..."}; geocoding: {"geocoding":{"error":"..."}}; khác: {"error":{"message":"..."}}.
+    /// Valhalla/Stadia: {"error_code":442,"error":"..."}; geocoding: {"geocoding":{"error":"..."}}; khác: {"error":{"message"|"reason":"..."}}.
     static func parseError(_ data: Data) -> (code: Int?, message: String) {
         let fallback = String(decoding: data.prefix(200), as: UTF8.self)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return (nil, fallback) }
         let code = json["error_code"] as? Int
         if let message = json["error"] as? String { return (code, message) }
-        if let message = (json["error"] as? [String: Any])?["message"] as? String { return (code, message) }
+        if let error = json["error"] as? [String: Any], let message = (error["message"] ?? error["reason"]) as? String { return (code, message) }
         if let message = (json["geocoding"] as? [String: Any])?["error"] as? String { return (code, message) }
         if let message = json["message"] as? String { return (code, message) }
         return (code, fallback)

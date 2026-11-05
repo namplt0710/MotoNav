@@ -27,14 +27,23 @@ public struct RoutesClient: Sendable {
         var steps: [StepDTO] = []
         for leg in legs {
             let shape = PolylineCodec.decode(leg.shape ?? "", precision: shapePrecision)
-            for m in leg.maneuvers ?? [] {
+            let maneuvers = leg.maneuvers ?? []
+            for (i, m) in maneuvers.enumerated() {
                 guard let maneuver = Maneuver(valhallaType: m.type ?? 0) else { continue }
                 let begin = min(max(m.beginShapeIndex ?? 0, 0), max(shape.count - 1, 0))
                 let end = min(max(m.endShapeIndex ?? begin, begin), max(shape.count - 1, 0))
                 let points = shape.isEmpty ? [] : Array(shape[begin...end])
+                let instruction = VietnameseInstructions.text(.init(
+                    type: m.type ?? 0,
+                    streets: m.streetNames ?? [],
+                    toward: (m.sign?.exitTowardElements ?? []).compactMap(\.text),
+                    exitCount: m.roundaboutExitCount,
+                    nextStreets: i + 1 < maneuvers.count ? (maneuvers[i + 1].streetNames ?? []) : [],
+                    bearing: points.count >= 2 ? GeoMath.bearing(points[0], points[1]) : nil
+                ))
                 steps.append(StepDTO(
                     maneuver: maneuver,
-                    instruction: m.instruction ?? "",
+                    instruction: instruction,
                     distanceMeters: Int(((m.length ?? 0) * 1000).rounded()),
                     durationSeconds: Int((m.time ?? 0).rounded()),
                     encodedPolyline: PolylineCodec.encode(points)

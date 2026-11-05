@@ -23,7 +23,7 @@ struct RoutesClientTests {
 
         let json = try body(http)
         #expect(json["costing"] as? String == "motorcycle")
-        #expect(json["language"] as? String == "vi-VN")
+        #expect(json["language"] == nil)
         #expect(json["units"] as? String == "kilometers")
         let options = try #require((json["costing_options"] as? [String: Any])?["motorcycle"] as? [String: Any])
         #expect(options["use_highways"] as? Double == 0)
@@ -52,23 +52,29 @@ struct RoutesClientTests {
     @Test func parsesRealValhallaResponse() async throws {
         let http = try MockHTTP.fixture("valhalla_route_response")
         let dto = try await RoutesClient(config: testConfig, http: http).computeRoute(from: origin, heading: nil, to: testPlace)
-        #expect(dto.steps.count == 14)
+        #expect(dto.steps.count == 15)
         #expect(dto.steps.first?.maneuver == .depart)
-        #expect(dto.steps[1].maneuver == .turnLeft)
-        #expect(dto.steps[1].instruction == "Rẽ trái vào Lê Thánh Tôn/Đường Lê Thánh Tôn.")
-        #expect(dto.steps[1].distanceMeters == 152)
-        #expect(dto.steps[1].durationSeconds == 32)
-        #expect(dto.steps[2].maneuver == .turnRight)
+        #expect(dto.steps[0].instruction == "Đi về hướng đông nam trên Phan Chu Trinh")
+        #expect(dto.steps[1].maneuver == .turnRight)
+        #expect(dto.steps[1].instruction == "Rẽ phải vào Lê Lai")
+        #expect(dto.steps[1].distanceMeters == 147)
+        #expect(dto.steps[1].durationSeconds == 14)
+        #expect(dto.steps[2].maneuver == .turnSlightRight)
+        #expect(dto.steps[2].instruction == "Rẽ chếch phải vào Phạm Hồng Thái")
+        #expect(dto.steps[3].instruction == "Vào Ngã sáu Phù Đổng, ra ở lối thứ 2 vào Cách Mạng Tháng Tám")
+        #expect(dto.steps[4].instruction == "Ra khỏi vòng xoay vào Cách Mạng Tháng Tám")
+        #expect(dto.steps[12].instruction == "Rẽ phải")
+        #expect(dto.steps.allSatisfy { !$0.instruction.contains("onto") && !$0.instruction.isEmpty })
         #expect(dto.steps.contains { $0.maneuver == .uturnLeft })
         #expect(dto.steps.contains { $0.maneuver == .roundaboutRight })
-        #expect(dto.distanceMeters == 5393)
-        #expect(dto.durationSeconds == 982)
+        #expect(dto.distanceMeters == 7085)
+        #expect(dto.durationSeconds == 519)
         #expect(dto.warnings.isEmpty)
         #expect(dto.destination == testPlace)
 
         let route = NavRoute(dto: dto)
-        #expect(abs(route.totalDistance - 5393) < 60)
-        #expect(abs(route.stepStartDistance[2] - 231) < 10)
+        #expect(abs(route.totalDistance - 7085) < 80)
+        #expect(abs(route.stepStartDistance[2] - 218) < 10)
         #expect(GeoMath.distance(route.coordinates[0], origin) < 100)
         #expect(GeoMath.distance(route.coordinates.last!, testPlace.coordinate) < 150)
     }
@@ -85,6 +91,17 @@ struct RoutesClientTests {
         let http = MockHTTP(status: 400, json: #"{"error_code":\#(code),"error":"No path could be found for input","status_code":400,"status":"Bad Request"}"#)
         await #expect(throws: APIError.noRoute) {
             try await RoutesClient(config: testConfig, http: http).computeRoute(from: origin, heading: nil, to: testPlace)
+        }
+    }
+
+    @Test func stadiaErrorFormats() async throws {
+        let auth = MockHTTP(status: 401, json: #"{ "error": "No valid authentication provided." }"#)
+        await #expect(throws: APIError.http(status: 401, message: "No valid authentication provided.")) {
+            try await RoutesClient(config: testConfig, http: auth).computeRoute(from: origin, heading: nil, to: testPlace)
+        }
+        let bad = MockHTTP(status: 400, json: #"{"error":{"reason":"Unsupported language"}}"#)
+        await #expect(throws: APIError.http(status: 400, message: "Unsupported language")) {
+            try await RoutesClient(config: testConfig, http: bad).computeRoute(from: origin, heading: nil, to: testPlace)
         }
     }
 
@@ -140,7 +157,7 @@ struct RealRouteNavigationTests {
             d += 10
             t += 1.5
         }
-        #expect(cues.first == .early(.left))
+        #expect(cues.first == .early(.right))
         #expect(cues.last == .arrived)
         #expect(cues.filter { $0 == .arrived }.count == 1)
         #expect(cues.contains(.now(.right)))

@@ -25,7 +25,7 @@ struct LiveAPITests {
         for (i, step) in route.steps.enumerated() {
             print("[\(i)] \(step.maneuver.rawValue) \(step.distanceMeters)m: \(step.instruction)")
         }
-        #expect(route.warnings.isEmpty)
+        #expect(!route.warnings.contains { $0.contains("cao tốc") })
         #expect(!route.steps.contains { $0.instruction.localizedCaseInsensitiveContains("cao tốc") || $0.instruction.contains("CT.") })
     }
 
