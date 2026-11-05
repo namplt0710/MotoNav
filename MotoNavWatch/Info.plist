@@ -24,6 +24,10 @@
 	<string>$(GOOGLE_API_KEY)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>MotoNav dùng vị trí để chỉ đường và rung báo trước khi rẽ.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKCompanionAppBundleIdentifier</key>
