@@ -6,9 +6,12 @@ struct PhoneNavigationView: View {
     @Environment(AppModel.self) private var model
     @State private var camera: MapCameraPosition = .userLocation(followsHeading: true, fallback: .automatic)
     @State private var tracker = NavCameraTracker(zoom: .phone)
+    @State private var following = true
+    @State private var mapHeading: Double = 0
     @State private var confirmEnd = false
 
     private var session: NavigationSession { model.session }
+    private var arrow: NavArrow? { NavArrow(snapshot: session.snapshot, fix: model.location.lastFix) }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -39,8 +42,11 @@ struct PhoneNavigationView: View {
             }
             .padding(.horizontal)
 
-            VStack {
+            VStack(spacing: 12) {
                 Spacer()
+                if session.state != .arrived {
+                    mapButtons
+                }
                 if session.state == .arrived {
                     arrivedPanel
                 } else {
@@ -49,9 +55,10 @@ struct PhoneNavigationView: View {
             }
         }
         .onChange(of: session.snapshot) { _, snapshot in
-            if tracker.update(snapshot, speed: model.location.lastFix?.speed ?? 0) {
-                withAnimation(.linear(duration: 0.8)) { camera = tracker.position }
-            }
+            updateCamera(snapshot)
+        }
+        .onChange(of: camera.positionedByUser) { _, byUser in
+            if byUser { following = false }
         }
         .confirmationDialog("Kết thúc dẫn đường?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("Kết thúc", role: .destructive) { model.endNavigation() }
@@ -59,7 +66,7 @@ struct PhoneNavigationView: View {
     }
 
     private var map: some View {
-        Map(position: $camera, interactionModes: []) {
+        Map(position: $camera, interactionModes: .all) {
             if let route = session.route {
                 if let s = session.snapshot {
                     let parts = route.split(atDistance: s.progressMeters)
@@ -74,13 +81,9 @@ struct PhoneNavigationView: View {
                 Marker(route.destination.name, systemImage: Maneuver.arrivalSymbolName, coordinate: route.destination.coordinate.clCoordinate)
                     .tint(.red)
             }
-            if let s = session.snapshot {
-                Annotation("", coordinate: s.snappedCoordinate.clCoordinate) {
-                    Image(systemName: "location.north.fill")
-                        .font(.title)
-                        .foregroundStyle(.blue)
-                        .rotationEffect(.degrees(s.displayHeading - (tracker.position.camera?.heading ?? 0)))
-                        .shadow(color: .white, radius: 2)
+            if let arrow {
+                Annotation("", coordinate: arrow.coordinate.clCoordinate) {
+                    NavArrowView(rotation: arrow.heading - mapHeading)
                 }
             } else {
                 UserAnnotation()
@@ -88,6 +91,62 @@ struct PhoneNavigationView: View {
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .mapControls {}
+        .onMapCameraChange(frequency: .continuous) { context in
+            mapHeading = context.camera.heading
+        }
+    }
+
+    private var mapButtons: some View {
+        ZStack(alignment: .bottom) {
+            // Đặt giữa để không che logo/Legal của Apple Maps ở góc trái.
+            if !following {
+                Button {
+                    follow(headingUp: tracker.headingUp)
+                } label: {
+                    Label("Về giữa", systemImage: "location.fill")
+                        .font(.headline)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(.regularMaterial, in: .capsule)
+                }
+                .tint(.primary)
+            }
+            VStack(spacing: 12) {
+                Button {
+                    follow(headingUp: false)
+                } label: {
+                    CompassIcon(mapHeading: mapHeading, active: following && !tracker.headingUp)
+                }
+                .accessibilityLabel("La bàn: hướng Bắc lên trên")
+
+                Button {
+                    follow(headingUp: true)
+                } label: {
+                    Image(systemName: following && tracker.headingUp ? "location.north.line.fill" : "location.north.line")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(following && tracker.headingUp ? .white : .blue)
+                        .frame(width: 52, height: 52)
+                        .background(following && tracker.headingUp ? AnyShapeStyle(.blue) : AnyShapeStyle(.regularMaterial), in: .circle)
+                }
+                .accessibilityLabel("Bản đồ xoay theo hướng đi")
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal)
+    }
+
+    private func follow(headingUp: Bool) {
+        tracker.headingUp = headingUp
+        tracker.reset()
+        following = true
+        updateCamera(session.snapshot)
+    }
+
+    private func updateCamera(_ snapshot: NavSnapshot?) {
+        guard following else { return }
+        if tracker.update(snapshot, speed: model.location.lastFix?.speed ?? 0, center: arrow?.coordinate) {
+            withAnimation(.linear(duration: 0.8)) { camera = tracker.position }
+        }
     }
 
     private var bottomBar: some View {
@@ -111,7 +170,7 @@ struct PhoneNavigationView: View {
         }
         .padding()
         .background(.regularMaterial, in: .rect(cornerRadius: 20))
-        .padding()
+        .padding([.horizontal, .bottom])
     }
 
     private var arrivedPanel: some View {
@@ -143,5 +202,42 @@ struct PhoneNavigationView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(color, in: .capsule)
+    }
+}
+
+private struct CompassIcon: View {
+    let mapHeading: Double
+    let active: Bool
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(active ? AnyShapeStyle(.blue) : AnyShapeStyle(.regularMaterial))
+            VStack(spacing: 0) {
+                Image(systemName: "arrowtriangle.up.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.red)
+                Text("B")
+                    .font(.caption.bold())
+                    .foregroundStyle(active ? .white : .primary)
+                Image(systemName: "arrowtriangle.down.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(active ? .white.opacity(0.7) : .secondary)
+            }
+            .rotationEffect(.degrees(-mapHeading))
+        }
+        .frame(width: 52, height: 52)
+    }
+}
+
+struct NavArrowView: View {
+    let rotation: Double
+
+    var body: some View {
+        Image(systemName: "location.north.fill")
+            .font(.title)
+            .foregroundStyle(.blue)
+            .rotationEffect(.degrees(rotation))
+            .shadow(color: .white, radius: 2)
     }
 }

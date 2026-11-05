@@ -14,15 +14,20 @@ struct ValhallaRouteRequest: Encodable {
 
     struct MotorcycleOptions: Encodable {
         let useHighways: Double
+        let topSpeed: Int
 
-        enum CodingKeys: String, CodingKey { case useHighways = "use_highways" }
+        enum CodingKeys: String, CodingKey {
+            case useHighways = "use_highways"
+            case topSpeed = "top_speed"
+        }
     }
 
     struct CostingOptions: Encodable { let motorcycle: MotorcycleOptions }
 
     let locations: [Location]
     let costing = "motorcycle"
-    let costingOptions = CostingOptions(motorcycle: MotorcycleOptions(useHighways: 0))
+    /// Giới hạn 35 km/h cho ETA sát thực tế xe máy trong phố; không có thì Valhalla ước tính ~53 km/h ở Hà Nội.
+    let costingOptions = CostingOptions(motorcycle: MotorcycleOptions(useHighways: 0, topSpeed: 35))
     let units = "kilometers"
     let id = "motonav"
 

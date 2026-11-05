@@ -27,6 +27,7 @@ struct RoutesClientTests {
         #expect(json["units"] as? String == "kilometers")
         let options = try #require((json["costing_options"] as? [String: Any])?["motorcycle"] as? [String: Any])
         #expect(options["use_highways"] as? Double == 0)
+        #expect(options["top_speed"] as? Int == 35)
         let locations = try #require(json["locations"] as? [[String: Any]])
         #expect(locations.count == 2)
         #expect(locations[0]["lat"] as? Double == 10.7725)

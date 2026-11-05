@@ -128,7 +128,11 @@ struct NavigationEngineTests {
         let moving = engine.update(fix(route.coordinate(atDistance: 100), t: 0, course: 10, speed: 5))
         #expect(moving.displayHeading == 10)
         let still = engine.update(fix(route.coordinate(atDistance: 105), t: 1, course: 10, speed: 0.5))
-        #expect(abs(still.displayHeading - still.routeBearing) < 0.001)
+        #expect(still.displayHeading == 10)
+        let fresh = NavigationEngine(route: route)
+        var e2 = fresh
+        let noCourse = e2.update(fix(route.coordinate(atDistance: 105), t: 1, course: -1, speed: 0))
+        #expect(abs(noCourse.displayHeading - noCourse.routeBearing) < 0.001)
     }
 
     @Test func farFixTriggersFullRescan() {
@@ -136,5 +140,45 @@ struct NavigationEngineTests {
         _ = engine.update(onRoute(route, 0, t: 0))
         let s = engine.update(onRoute(route, 750, t: 1))
         #expect(abs(s.progressMeters - 750) < 2)
+    }
+}
+
+struct OppositeCarriagewayTests {
+    let u = TestRoutes.uShape()
+
+    @Test func stoppedNearOtherCarriagewayStaysOnOwnSide() {
+        var engine = NavigationEngine(route: u)
+        var t = 0.0
+        for d in stride(from: 0.0, through: 140, by: 10) {
+            _ = engine.update(onRoute(u, d, t: t))
+            t += 1
+        }
+        let nearEastLane = GeoMath.offset(TestRoutes.origin, north: 150, east: 9)
+        let s = engine.update(fix(nearEastLane, t: t, course: -1, speed: 0))
+        #expect(s.progressMeters < 300)
+        #expect(abs(s.displayHeading) < 2 || abs(s.displayHeading - 360) < 2)
+    }
+
+    @Test func jitterTowardOtherLaneWhileSouthbound() {
+        var engine = NavigationEngine(route: u)
+        var t = 0.0
+        for d in stride(from: 0.0, through: 450, by: 10) {
+            _ = engine.update(onRoute(u, d, t: t))
+            t += 1
+        }
+        for k in 0..<5 {
+            let nearWestLane = GeoMath.offset(TestRoutes.origin, north: 160 - Double(k) * 3, east: 5)
+            let s = engine.update(fix(nearWestLane, t: t, course: -1, speed: 0.5))
+            #expect(s.progressMeters > 300, "k=\(k) progress=\(s.progressMeters)")
+            #expect(abs(s.routeBearing - 180) < 2)
+            t += 1
+        }
+    }
+
+    @Test func forgetsOldCourse() {
+        var engine = NavigationEngine(route: u)
+        _ = engine.update(fix(TestRoutes.origin, t: 0, course: 0, speed: 8))
+        let s = engine.update(fix(GeoMath.offset(TestRoutes.origin, north: 5, east: 0), t: 60, course: -1, speed: 0))
+        #expect(abs(s.displayHeading - s.routeBearing) < 0.01)
     }
 }

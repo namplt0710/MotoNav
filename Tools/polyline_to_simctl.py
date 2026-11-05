@@ -2,6 +2,7 @@
 """Chuyển polyline (dòng ROUTE_POLYLINE trong log) thành lệnh `xcrun simctl location ... start`."""
 import argparse
 import math
+import re
 import sys
 
 R = 6_371_000.0
@@ -69,6 +70,8 @@ def main():
     raw = raw.strip()
     if "ROUTE_POLYLINE" in raw:
         raw = raw.split("ROUTE_POLYLINE", 1)[1].strip().split()[0]
+    # `log show/stream` ghi ký tự "\" thành "\134" (octal); phải giải mã lại, nếu không polyline bị hỏng.
+    raw = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), raw)
     coords = decode(raw)
     if len(coords) < 2:
         sys.exit("Polyline cần ít nhất 2 điểm")

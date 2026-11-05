@@ -45,13 +45,39 @@ enum NavCamera {
 
 struct NavCameraTracker {
     var zoom: NavCamera.Zoom = .watch
+    var headingUp = true
     private(set) var position: MapCameraPosition = .automatic
     private var last: NavSnapshot?
 
-    mutating func update(_ s: NavSnapshot?, speed: Double) -> Bool {
+    mutating func update(_ s: NavSnapshot?, speed: Double, center: Coordinate? = nil) -> Bool {
         guard let s, NavCamera.shouldUpdate(from: last, to: s) else { return false }
         last = s
-        position = .camera(NavCamera.camera(for: s, speed: speed, zoom: zoom))
+        var camera = NavCamera.camera(for: s, speed: speed, zoom: zoom)
+        if let center { camera.centerCoordinate = center.clCoordinate }
+        if !headingUp { camera.heading = 0 }
+        position = .camera(camera)
         return true
+    }
+
+    mutating func reset() {
+        last = nil
+    }
+}
+
+/// Vị trí và hướng mũi tên: bám tuyến khi đang trên tuyến, dùng GPS thô khi đã lệch xa.
+struct NavArrow {
+    static let snapLimit = 25.0
+
+    let coordinate: Coordinate
+    let heading: Double
+
+    init?(snapshot: NavSnapshot?, fix: LocationFix?) {
+        guard let s = snapshot else { return nil }
+        if let fix, s.isOffRoute || s.distanceFromRoute > Self.snapLimit {
+            coordinate = fix.coordinate
+        } else {
+            coordinate = s.snappedCoordinate
+        }
+        heading = s.displayHeading
     }
 }

@@ -8,6 +8,7 @@ struct WatchNavigationView: View {
     @State private var camera: MapCameraPosition = .userLocation(followsHeading: true, fallback: .automatic)
     @State private var tracker = NavCameraTracker()
     @State private var confirmEnd = false
+    @State private var mapHeading: Double = 0
 
     private var session: NavigationSession { model.session }
 
@@ -37,7 +38,8 @@ struct WatchNavigationView: View {
             }
         }
         .onChange(of: session.snapshot) { _, snapshot in
-            if tracker.update(snapshot, speed: model.location.lastFix?.speed ?? 0) {
+            let arrow = NavArrow(snapshot: snapshot, fix: model.location.lastFix)
+            if tracker.update(snapshot, speed: model.location.lastFix?.speed ?? 0, center: arrow?.coordinate) {
                 withAnimation(.linear(duration: 0.8)) { camera = tracker.position }
             }
         }
@@ -83,12 +85,12 @@ struct WatchNavigationView: View {
                 MapPolyline(coordinates: route.coordinates.map(\.clCoordinate))
                     .stroke(.blue, lineWidth: 5)
             }
-            if let s = session.snapshot {
-                Annotation("", coordinate: s.snappedCoordinate.clCoordinate) {
+            if let arrow = NavArrow(snapshot: session.snapshot, fix: model.location.lastFix) {
+                Annotation("", coordinate: arrow.coordinate.clCoordinate) {
                     Image(systemName: "location.north.fill")
                         .font(.title3)
                         .foregroundStyle(.blue)
-                        .rotationEffect(.degrees(s.displayHeading - (tracker.position.camera?.heading ?? 0)))
+                        .rotationEffect(.degrees(arrow.heading - mapHeading))
                         .shadow(color: .white, radius: 1.5)
                 }
             }
@@ -97,6 +99,9 @@ struct WatchNavigationView: View {
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .mapControls {}
+        .onMapCameraChange(frequency: .continuous) { context in
+            mapHeading = context.camera.heading
+        }
     }
 
     @ViewBuilder

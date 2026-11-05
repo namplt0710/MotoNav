@@ -50,7 +50,7 @@ final class NavigationSession {
         install(dto)
         state = .navigating
         location.startUpdates { [weak self] fix in self?.handle(fix) }
-        AppLog.nav.info("START route=\(dto.id, privacy: .public) dest=\(dto.destination.name, privacy: .public)")
+        AppLog.nav.info("START route=\(dto.id, privacy: .public) created=\(dto.createdAt.timeIntervalSince1970, format: .fixed(precision: 3)) dest=\(dto.destination.name, privacy: .public)")
         onRouteChanged(dto, .started)
     }
 
@@ -70,7 +70,7 @@ final class NavigationSession {
         guard dto.isNewer(than: route?.dto) else { return false }
         install(dto)
         if state == .rerouting { state = .navigating }
-        AppLog.nav.info("ADOPT route=\(dto.id, privacy: .public)")
+        AppLog.nav.info("ADOPT route=\(dto.id, privacy: .public) created=\(dto.createdAt.timeIntervalSince1970, format: .fixed(precision: 3))")
         return true
     }
 
@@ -89,6 +89,9 @@ final class NavigationSession {
         self.engine = engine
         snapshot = s
         onSnapshot(s)
+        if s.distanceFromRoute > 30 {
+            AppLog.nav.info("FAR fix=\(fix.coordinate.latitude, format: .fixed(precision: 6)),\(fix.coordinate.longitude, format: .fixed(precision: 6)) acc=\(Int(fix.horizontalAccuracy)) course=\(Int(fix.course)) speed=\(fix.speed, format: .fixed(precision: 1)) dist=\(Int(s.distanceFromRoute)) progress=\(Int(s.progressMeters)) off=\(s.isOffRoute) route=\(self.route?.dto.id.uuidString.prefix(8) ?? "-", privacy: .public)")
+        }
 
         for cue in policy.cues(for: s, settings: settings) {
             let step = s.nextActionableStepIndex.map(String.init) ?? "-"
