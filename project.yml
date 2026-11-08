@@ -35,7 +35,9 @@ targets:
         NSLocationWhenInUseUsageDescription: "MotoNav dùng vị trí để chỉ đường và rung báo trước khi rẽ."
         UIBackgroundModes: [location]
         NSSupportsLiveActivities: true
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: SplashBackground
+          UIImageName: SplashLogo
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:

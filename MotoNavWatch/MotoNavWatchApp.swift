@@ -6,7 +6,7 @@ struct MotoNavWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            WatchHomeView()
+            SplashGate { WatchHomeView() }
                 .environment(model)
                 .task { await model.bootstrap() }
         }
