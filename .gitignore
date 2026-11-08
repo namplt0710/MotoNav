@@ -6,3 +6,8 @@ xcuserdata/
 Config/Secrets.xcconfig
 .DS_Store
 .swiftpm/
+
+# Tài liệu làm việc với Claude, chỉ giữ ở máy
+CLAUDE.md
+PLAN.md
+.claude/
