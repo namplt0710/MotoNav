@@ -130,7 +130,9 @@ final class NavigationSession {
     }
 
     private func reroute(from fix: LocationFix, heading: Double?) {
-        guard let destination = route?.destination else { return }
+        guard let route else { return }
+        let destination = route.destination
+        let stops = route.remainingStops(after: snapshot?.progressMeters ?? 0)
         guard let client = routesClient() else {
             lastError = APIError.missingAPIKey.localizedDescription
             return
@@ -139,7 +141,7 @@ final class NavigationSession {
         AppLog.nav.info("REROUTE từ \(fix.coordinate.latitude),\(fix.coordinate.longitude)")
         rerouteTask = Task { [weak self] in
             do {
-                let dto = try await client.computeRoute(from: fix.coordinate, heading: heading, to: destination)
+                let dto = try await client.computeRoute(from: fix.coordinate, heading: heading, to: destination, via: stops)
                 guard let self, !Task.isCancelled, self.state == .rerouting else { return }
                 self.install(dto)
                 self.state = .navigating
@@ -169,6 +171,15 @@ final class NavigationSession {
             self.trafficFactor = factor
             self.engine?.durationScale = factor
         }
+    }
+
+    /// Thay tuyến đang chạy (thêm điểm dừng giữa đường); báo ra ngoài như một lần tính lại tuyến.
+    func replaceRoute(_ dto: RouteDTO) {
+        guard isActive else { return }
+        rerouteTask?.cancel()
+        install(dto)
+        state = .navigating
+        onRouteChanged(dto, .rerouted)
     }
 
     func clearError() {

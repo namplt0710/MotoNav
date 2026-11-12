@@ -20,7 +20,13 @@ struct WatchNavigationView: View {
                         model.endNavigation()
                     }
                 } else if let route = session.route {
-                    content(route)
+                    TabView {
+                        content(route)
+                            .tag(0)
+                        TripControlsView(route: route) { confirmEnd = true }
+                            .tag(1)
+                    }
+                    .tabViewStyle(.verticalPage)
                 } else {
                     ProgressView()
                 }
@@ -61,6 +67,7 @@ struct WatchNavigationView: View {
                     .safeAreaPadding(.bottom, 24)
                     .clipShape(.rect(cornerRadius: 12))
                     .overlay(alignment: .top) { statusCapsule }
+                    .overlay(alignment: .topTrailing) { repeatButton }
                     .overlay(alignment: .bottom) {
                         footer
                             .padding(.horizontal, 8)
@@ -100,6 +107,22 @@ struct WatchNavigationView: View {
         .onMapCameraChange(frequency: .continuous) { context in
             mapHeading = context.camera.heading
         }
+    }
+
+    /// Chạm hai lần (ngón trỏ và ngón cái) để nhắc lại chỉ dẫn sắp tới.
+    private var repeatButton: some View {
+        Button {
+            model.repeatInstruction()
+        } label: {
+            Image(systemName: "arrow.counterclockwise")
+                .font(.caption.bold())
+                .frame(width: 26, height: 26)
+                .background(.black.opacity(0.6), in: .circle)
+        }
+        .buttonStyle(.plain)
+        .handGestureShortcut(.primaryAction)
+        .padding(4)
+        .accessibilityLabel("Nhắc lại chỉ dẫn")
     }
 
     @ViewBuilder

@@ -29,6 +29,10 @@ struct HomeView: View {
             MapReader { proxy in
                 Map(position: $position, selection: $selection) {
                     UserAnnotation()
+                    if let spot = model.parking {
+                        Marker("Xe của bạn", systemImage: "parkingsign", coordinate: spot.coordinate.clCoordinate)
+                            .tint(.blue)
+                    }
                     if model.phase == .search || isPinned {
                         let markers = savedMarkers
                         // Nhiều điểm thì vẽ chấm nhỏ để không che bản đồ; ít điểm thì dùng ghim có tên.
@@ -49,8 +53,16 @@ struct HomeView: View {
                         }
                     }
                     if let route = previewRoute {
+                        ForEach(model.alternatives.filter { $0.id != route.dto.id }) { alt in
+                            MapPolyline(coordinates: NavRoute(dto: alt).coordinates.map(\.clCoordinate))
+                                .stroke(.gray.opacity(0.7), lineWidth: 5)
+                        }
                         MapPolyline(coordinates: route.coordinates.map(\.clCoordinate))
                             .stroke(.blue, lineWidth: 6)
+                        ForEach(Array(route.dto.stops.enumerated()), id: \.offset) { i, stop in
+                            Marker(stop.name, systemImage: "\(i + 1).circle", coordinate: stop.coordinate.clCoordinate)
+                                .tint(.purple)
+                        }
                         Marker(route.destination.name, systemImage: Maneuver.arrivalSymbolName, coordinate: route.destination.coordinate.clCoordinate)
                             .tint(.red)
                     }
@@ -113,14 +125,14 @@ struct HomeView: View {
             }
             .sheet(isPresented: .constant(true)) {
                 BottomPanel(showSettings: $showSettings)
-                    .presentationDetents([.height(220), .medium, .large], selection: $detent)
+                    .presentationDetents([.height(220), .height(320), .medium, .large], selection: $detent)
                     .presentationBackgroundInteraction(.enabled)
                     .interactiveDismissDisabled()
             }
             .onChange(of: model.phase) { _, phase in
                 if case .preview = phase, let route = previewRoute {
                     withAnimation { position = NavCamera.overview(route) }
-                    detent = .height(220)
+                    detent = .height(320)
                 } else if case .pinned = phase {
                     detent = .height(220)
                 } else if phase == .search, oldPhaseWasPreview {

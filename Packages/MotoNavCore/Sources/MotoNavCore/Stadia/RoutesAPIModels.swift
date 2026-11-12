@@ -25,6 +25,7 @@ struct ValhallaRouteRequest: Encodable {
     struct CostingOptions: Encodable { let motorcycle: MotorcycleOptions }
 
     let locations: [Location]
+    let alternates: Int?
     let costing = "motorcycle"
     /// Giới hạn 35 km/h cho ETA sát thực tế xe máy trong phố; không có thì Valhalla ước tính ~53 km/h ở Hà Nội.
     let costingOptions = CostingOptions(motorcycle: MotorcycleOptions(useHighways: 0, topSpeed: 35))
@@ -32,7 +33,7 @@ struct ValhallaRouteRequest: Encodable {
     let id = "motonav"
 
     enum CodingKeys: String, CodingKey {
-        case locations, costing, units, id
+        case locations, costing, units, id, alternates
         case costingOptions = "costing_options"
     }
 }
@@ -73,6 +74,7 @@ struct ValhallaRouteResponse: Decodable {
 
         let type: Int?
         let instruction: String?
+        let verbalAlert: String?
         let streetNames: [String]?
         let roundaboutExitCount: Int?
         let sign: Sign?
@@ -85,10 +87,14 @@ struct ValhallaRouteResponse: Decodable {
             case type, instruction, length, time, sign
             case streetNames = "street_names"
             case roundaboutExitCount = "roundabout_exit_count"
+            case verbalAlert = "verbal_transition_alert_instruction"
             case beginShapeIndex = "begin_shape_index"
             case endShapeIndex = "end_shape_index"
         }
     }
 
+    struct Alternate: Decodable { let trip: Trip? }
+
     let trip: Trip?
+    let alternates: [Alternate]?
 }

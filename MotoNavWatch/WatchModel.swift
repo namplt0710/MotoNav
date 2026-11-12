@@ -17,6 +17,10 @@ final class WatchModel: MotoNavIntentHandling {
     let routesClient: RoutesClient?
     let placesClient: PlacesClient?
     @ObservationIgnored private let haptics = WatchHapticPlayer()
+    @ObservationIgnored let voice = VoiceGuide()
+    /// Tắt tiếng tạm thời trong chuyến đi (không đổi cài đặt trên iPhone).
+    var voiceMuted = false
+    var quickError: String?
     @ObservationIgnored private let store = PlaceStore(url: PlaceStore.defaultURL())
 
     var path: [WatchScreen] = []
@@ -90,13 +94,60 @@ final class WatchModel: MotoNavIntentHandling {
     }
 
     private func wireSession() {
-        session.onCue = { [weak self] cue in self?.haptics.play(cue) }
+        session.onCue = { [weak self] cue in
+            guard let self else { return }
+            haptics.play(cue)
+            speak(cue)
+        }
         session.onRouteChanged = { [weak self] dto, reason in
             guard let self else { return }
             routeChain.insert(dto.id)
             if reason == .rerouted {
                 connectivity.send(.routeUpdated(dto))
             }
+        }
+    }
+
+    // MARK: Voice & gestures
+
+    var speaksOnWatch: Bool {
+        settings.voiceEnabled && settings.voiceDevice == .watch && !voiceMuted
+    }
+
+    private func speak(_ cue: HapticCue) {
+        guard speaksOnWatch, let route = session.route, let snapshot = session.snapshot,
+              let text = VoicePrompts.text(for: cue, route: route, snapshot: snapshot, language: settings.voiceLanguage) else { return }
+        voice.speak(text, language: settings.voiceLanguage)
+    }
+
+    /// Chạm hai lần: rung lại chỗ rẽ sắp tới và đọc lại nếu đang bật giọng nói trên đồng hồ.
+    func repeatInstruction() {
+        guard let route = session.route, let s = session.snapshot else { return }
+        haptics.play(.now(s.nextActionableKind == .none ? .generic : s.nextActionableKind))
+        guard settings.voiceEnabled, !voiceMuted else { return }
+        let text = VoicePrompts.text(for: .early(s.nextActionableKind), route: route, snapshot: s, language: settings.voiceLanguage)
+            ?? VoicePrompts.text(for: .early(.arrival), route: route, snapshot: s, language: settings.voiceLanguage)
+        if let text { voice.speak(text, language: settings.voiceLanguage) }
+    }
+
+    // MARK: Quick launch (complication, Smart Stack)
+
+    func open(_ url: URL) async {
+        guard url.scheme == "motonav", url.host() == "go" else { return }
+        let target: Place?
+        switch url.lastPathComponent {
+        case "home": target = settings.home
+        case "work": target = settings.work
+        default: return
+        }
+        guard let target else {
+            quickError = "Chưa đặt \(url.lastPathComponent == "home" ? "Nhà" : "Công ty"). Đặt trên iPhone: Cài đặt → Nhà và công ty."
+            return
+        }
+        do {
+            _ = try await navigateNow(to: target)
+        } catch {
+            quickError = error.localizedDescription
         }
     }
 

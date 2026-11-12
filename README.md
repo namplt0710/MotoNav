@@ -17,6 +17,11 @@ Yêu cầu iOS 26+ và watchOS 26+. Giao diện tiếng Việt.
 - Hiện địa điểm đã lưu (Yêu thích và từng danh mục) trên bản đồ, bật/tắt từng danh mục; nhiều điểm thì vẽ chấm nhỏ, bấm vào để chỉ đường.
 - Gợi ý quanh đây: cây xăng, ăn uống, cà phê, gửi xe, sửa xe, ATM, y tế (dữ liệu Apple Maps).
 - Nhập địa điểm đã lưu từ Google Maps qua Google Takeout (`Saved Places.json` và các file `.csv`), hoặc từ file GeoJSON/CSV bất kỳ có tên và toạ độ.
+- Chỉ đường bằng giọng nói tiếng Việt hoặc tiếng Anh, bật/tắt nhanh trên màn dẫn đường, chọn đọc trên iPhone hay đồng hồ.
+- Nhiều điểm dừng, chọn giữa các tuyến thay thế, tìm cây xăng/quán ăn… dọc tuyến đang đi rồi bấm "Ghé".
+- Tự lưu chỗ gửi xe khi tới nơi (kèm ghi chú, ảnh vé xe), chỉ đường đi bộ quay lại xe.
+- Đồng hồ: trang riêng có nút kết thúc chuyến đi, chạm hai lần (double tap) để nhắc lại chỉ dẫn, complication/Smart Stack "Về nhà", "Đi làm".
+- Chuyến đi bắt đầu trên đồng hồ tự hiện trên iPhone (Live Activity) và tắt được từ iPhone.
 - Siri trên iPhone và Apple Watch (tiếng Việt và tiếng Anh): "Chỉ đường tới <địa điểm> bằng MotoNav", "Còn bao xa trên MotoNav", "Kết thúc dẫn đường MotoNav"; riêng iPhone có "Tìm cây xăng gần đây bằng MotoNav". Địa điểm lấy từ Yêu thích, danh mục và Gần đây.
 - Thời gian đến ước lượng theo giao thông hiện tại (từ Apple Maps). Tuyến đường vẫn là tuyến xe máy của Stadia, không tự né kẹt xe.
 

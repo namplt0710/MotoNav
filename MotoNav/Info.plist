@@ -25,6 +25,8 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>NSCameraUsageDescription</key>
+	<string>MotoNav dùng camera để chụp vé gửi xe.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>MotoNav dùng vị trí để chỉ đường và rung báo trước khi rẽ.</string>
 	<key>NSSupportsLiveActivities</key>
@@ -34,6 +36,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
+		<string>audio</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>

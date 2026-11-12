@@ -49,6 +49,14 @@ struct SearchPanel: View {
                     .tint(.primary)
                 }
             } else {
+                ParkingSection()
+                if model.parking == nil {
+                    Section {
+                        Button("Lưu chỗ gửi xe ở đây", systemImage: "parkingsign.circle") {
+                            Task { await model.saveParkingHere() }
+                        }
+                    }
+                }
                 if let watchRoute = model.watchRoute {
                     Section("Tuyến từ đồng hồ") {
                         Button {
@@ -66,6 +74,9 @@ struct SearchPanel: View {
                             }
                         }
                         .tint(.primary)
+                        Button("Dừng chuyến đi trên đồng hồ", systemImage: "stop.circle", role: .destructive) {
+                            model.stopWatchRoute()
+                        }
                     }
                 }
                 NearbySection()

@@ -35,7 +35,8 @@ targets:
         CFBundleLocalizations: [vi, en]
         StadiaAPIKey: $(STADIA_API_KEY)
         NSLocationWhenInUseUsageDescription: "MotoNav dùng vị trí để chỉ đường và rung báo trước khi rẽ."
-        UIBackgroundModes: [location]
+        UIBackgroundModes: [location, audio]
+        NSCameraUsageDescription: "MotoNav dùng camera để chụp vé gửi xe."
         NSSupportsLiveActivities: true
         UILaunchScreen:
           UIColorName: SplashBackground
@@ -53,11 +54,15 @@ targets:
     sources: [MotoNavWatch, Shared]
     dependencies:
       - package: MotoNavCore
+      - target: MotoNavWatchWidget
     info:
       path: MotoNavWatch/Info.plist
       properties:
         CFBundleDisplayName: MotoNav
         WKApplication: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.namplt.motonav
+            CFBundleURLSchemes: [motonav]
         CFBundleLocalizations: [vi, en]
         WKCompanionAppBundleIdentifier: com.namplt.motonav
         StadiaAPIKey: $(STADIA_API_KEY)
@@ -87,3 +92,20 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.namplt.motonav.LiveActivity
         TARGETED_DEVICE_FAMILY: "1"
+  MotoNavWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources: [MotoNavWatchWidget]
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: MotoNavWatchWidget/Info.plist
+      properties:
+        CFBundleDisplayName: MotoNav
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.namplt.motonav.watchkitapp.widget
+        TARGETED_DEVICE_FAMILY: "4"

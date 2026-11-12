@@ -23,6 +23,7 @@ public enum Maneuver: String, Codable, Hashable, Sendable, CaseIterable {
     case straight = "STRAIGHT"
     case nameChange = "NAME_CHANGE"
     case depart = "DEPART"
+    case waypoint = "WAYPOINT"
     case unspecified = "MANEUVER_UNSPECIFIED"
 
     public static let arrivalSymbolName = "flag.checkered"
@@ -75,6 +76,7 @@ public enum Maneuver: String, Codable, Hashable, Sendable, CaseIterable {
         case .ferry, .ferryTrain: "ferry"
         case .straight, .nameChange, .unspecified: "arrow.up"
         case .depart: "location.north.line"
+        case .waypoint: "mappin.circle.fill"
         }
     }
 
@@ -82,7 +84,7 @@ public enum Maneuver: String, Codable, Hashable, Sendable, CaseIterable {
         switch self {
         case .turnLeft, .turnSharpLeft, .turnSlightLeft, .rampLeft, .forkLeft: .left
         case .turnRight, .turnSharpRight, .turnSlightRight, .rampRight, .forkRight: .right
-        case .uturnLeft, .uturnRight, .roundaboutLeft, .roundaboutRight, .merge, .ferry, .ferryTrain: .generic
+        case .uturnLeft, .uturnRight, .roundaboutLeft, .roundaboutRight, .merge, .ferry, .ferryTrain, .waypoint: .generic
         case .straight, .nameChange, .depart, .unspecified: .none
         }
     }

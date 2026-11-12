@@ -15,6 +15,7 @@ struct MotoNavWatchApp: App {
             SplashGate { WatchHomeView() }
                 .environment(model)
                 .task { await model.bootstrap() }
+                .onOpenURL { url in Task { await model.open(url) } }
         }
     }
 }

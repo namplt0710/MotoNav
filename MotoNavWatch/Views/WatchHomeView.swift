@@ -35,6 +35,17 @@ struct WatchHomeView: View {
                     Label("Tìm kiếm", systemImage: "magnifyingglass")
                 }
 
+                if let home = model.settings.home {
+                    NavigationLink(value: WatchScreen.preview(home)) {
+                        Label("Về nhà", systemImage: "house.fill")
+                    }
+                }
+                if let work = model.settings.work {
+                    NavigationLink(value: WatchScreen.preview(work)) {
+                        Label("Đi làm", systemImage: "briefcase.fill")
+                    }
+                }
+
                 if !model.favorites.isEmpty {
                     Section("Yêu thích") {
                         ForEach(model.favorites) { place in
@@ -83,6 +94,11 @@ struct WatchHomeView: View {
         }
         .fullScreenCover(isPresented: $model.isNavigationPresented) {
             WatchNavigationView()
+        }
+        .alert("MotoNav", isPresented: Binding(get: { model.quickError != nil }, set: { if !$0 { model.quickError = nil } })) {
+            Button("OK") { model.quickError = nil }
+        } message: {
+            Text(model.quickError ?? "")
         }
     }
 }

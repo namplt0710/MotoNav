@@ -24,6 +24,12 @@ struct PinnedPlaceView: View {
                     }
                 }
                 Spacer()
+                Menu("Đặt làm", systemImage: "ellipsis.circle") {
+                    Button("Đặt làm Nhà", systemImage: "house") { model.setHome(place) }
+                    Button("Đặt làm Công ty", systemImage: "briefcase") { model.setWork(place) }
+                }
+                .labelStyle(.iconOnly)
+                .font(.title2)
                 Button("Đóng", systemImage: "xmark.circle.fill") { model.cancelPreview() }
                     .labelStyle(.iconOnly)
                     .font(.title2)

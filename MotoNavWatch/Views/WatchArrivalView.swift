@@ -20,6 +20,7 @@ struct WatchArrivalView: View {
             Button("Xong", action: onDone)
                 .buttonStyle(.borderedProminent)
                 .tint(.green)
+                .handGestureShortcut(.primaryAction)
         }
     }
 }

@@ -91,3 +91,31 @@ extension NavRoute {
         return (Array(coordinates[..<next]) + [here], [here] + Array(coordinates[next...]))
     }
 }
+
+extension NavRoute {
+    /// Vị trí của một điểm so với tuyến trong đoạn [from, to] (mét): quãng đường dọc tuyến và độ lệch khỏi tuyến.
+    public func locate(_ c: Coordinate, from: Double = 0, to: Double = .infinity) -> (along: Double, offset: Double)? {
+        guard segmentCount > 0 else { return nil }
+        var best: (along: Double, offset: Double)?
+        for i in 0..<segmentCount where cumulative[i + 1] >= from && cumulative[i] <= to {
+            let p = GeoMath.project(c, coordinates[i], coordinates[i + 1])
+            let along = cumulative[i] + p.t * segmentLength(i)
+            if best == nil || p.distance < best!.offset { best = (along, p.distance) }
+        }
+        return best
+    }
+
+    /// Quãng đường dọc tuyến tới từng điểm dừng (theo thứ tự `dto.stops`).
+    public var stopDistances: [Double] {
+        steps.indices.filter { steps[$0].maneuver == .waypoint }.map { stepStartDistance[$0] }
+    }
+
+    /// Các điểm dừng còn ở phía trước `progress`.
+    public func remainingStops(after progress: Double) -> [Place] {
+        let distances = stopDistances
+        return dto.stops.enumerated().compactMap { i, stop in
+            guard distances.indices.contains(i) else { return stop }
+            return distances[i] > progress + 30 ? stop : nil
+        }
+    }
+}

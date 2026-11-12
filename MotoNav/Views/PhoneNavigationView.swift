@@ -9,6 +9,7 @@ struct PhoneNavigationView: View {
     @State private var following = true
     @State private var mapHeading: Double = 0
     @State private var confirmEnd = false
+    @State private var searchingAlongRoute = false
 
     private var session: NavigationSession { model.session }
     private var arrow: NavArrow? { NavArrow(snapshot: session.snapshot, fix: model.location.lastFix) }
@@ -60,6 +61,9 @@ struct PhoneNavigationView: View {
         .onChange(of: camera.positionedByUser) { _, byUser in
             if byUser { following = false }
         }
+        .sheet(isPresented: $searchingAlongRoute) {
+            AlongRouteView()
+        }
         .confirmationDialog("Kết thúc dẫn đường?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("Kết thúc", role: .destructive) { model.endNavigation() }
         }
@@ -84,6 +88,10 @@ struct PhoneNavigationView: View {
                 }
                 Marker(route.destination.name, systemImage: Maneuver.arrivalSymbolName, coordinate: route.destination.coordinate.clCoordinate)
                     .tint(.red)
+                ForEach(Array(route.dto.stops.enumerated()), id: \.offset) { i, stop in
+                    Marker(stop.name, systemImage: "\(i + 1).circle", coordinate: stop.coordinate.clCoordinate)
+                        .tint(.purple)
+                }
             }
             if let arrow {
                 Annotation("", coordinate: arrow.coordinate.clCoordinate) {
@@ -127,6 +135,29 @@ struct PhoneNavigationView: View {
                 .tint(.primary)
             }
             VStack(spacing: 12) {
+                Button {
+                    model.settings.voiceEnabled.toggle()
+                    if !model.settings.voiceEnabled { model.voice.stop() }
+                } label: {
+                    Image(systemName: model.settings.voiceEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 52, height: 52)
+                        .background(.regularMaterial, in: .circle)
+                }
+                .tint(.primary)
+                .accessibilityLabel(model.settings.voiceEnabled ? "Tắt giọng nói" : "Bật giọng nói")
+
+                Button {
+                    searchingAlongRoute = true
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 52, height: 52)
+                        .background(.regularMaterial, in: .circle)
+                }
+                .tint(.primary)
+                .accessibilityLabel("Tìm trên đường")
+
                 Button {
                     follow(headingUp: false)
                 } label: {

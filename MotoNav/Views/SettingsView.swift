@@ -5,11 +5,46 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var testSent = false
+    @State private var pickingHome = false
+    @State private var pickingWork = false
 
     var body: some View {
         @Bindable var model = model
         NavigationStack {
             Form {
+                Section {
+                    Toggle("Đọc chỉ dẫn bằng giọng nói", isOn: $model.settings.voiceEnabled)
+                    Picker("Ngôn ngữ", selection: $model.settings.voiceLanguage) {
+                        Text("Tiếng Việt").tag(VoiceLanguage.vietnamese)
+                        Text("English").tag(VoiceLanguage.english)
+                    }
+                    .disabled(!model.settings.voiceEnabled)
+                    Picker("Đọc trên", selection: $model.settings.voiceDevice) {
+                        Text("iPhone").tag(VoiceDevice.phone)
+                        Text("Apple Watch").tag(VoiceDevice.watch)
+                    }
+                    .disabled(!model.settings.voiceEnabled)
+                    Button("Nghe thử", systemImage: "speaker.wave.2") {
+                        let text = model.settings.voiceLanguage == .english ? "In 100 meters, turn left." : "100 mét nữa, rẽ trái."
+                        model.voice.speak(text, language: model.settings.voiceLanguage)
+                    }
+                } header: {
+                    Text("Giọng nói")
+                } footer: {
+                    Text("Nghe rõ nhất qua tai nghe. Có thể bật/tắt nhanh bằng nút loa trên màn hình dẫn đường.")
+                }
+
+                Section("Nhà và công ty") {
+                    quickPlace("Nhà", "house.fill", model.settings.home, pick: { pickingHome = true }, clear: { model.setHome(nil) })
+                    quickPlace("Công ty", "briefcase.fill", model.settings.work, pick: { pickingWork = true }, clear: { model.setWork(nil) })
+                }
+
+                Section {
+                    Toggle("Tự lưu chỗ gửi xe khi tới nơi", isOn: $model.settings.autoSaveParking)
+                } header: {
+                    Text("Gửi xe")
+                }
+
                 Section("Rung") {
                     Stepper(value: $model.settings.earlyHapticDistance, in: NavSettings.earlyRange, step: 25) {
                         Text("Rung trước khi rẽ: \(model.settings.earlyHapticDistance) m")
@@ -62,6 +97,12 @@ struct SettingsView: View {
                     }
                 }
             }
+            .sheet(isPresented: $pickingHome) {
+                PlacePickerView(title: "Chọn Nhà") { model.setHome($0) }
+            }
+            .sheet(isPresented: $pickingWork) {
+                PlacePickerView(title: "Chọn Công ty") { model.setWork($0) }
+            }
             .navigationTitle("Cài đặt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -69,6 +110,20 @@ struct SettingsView: View {
                     Button("Xong") { dismiss() }
                 }
             }
+        }
+    }
+
+    private func quickPlace(_ title: String, _ icon: String, _ place: Place?, pick: @escaping () -> Void, clear: @escaping () -> Void) -> some View {
+        Button(action: pick) {
+            LabeledContent {
+                Text(place?.name ?? "Chưa đặt").lineLimit(1)
+            } label: {
+                Label(title, systemImage: icon)
+            }
+        }
+        .tint(.primary)
+        .swipeActions {
+            if place != nil { Button("Bỏ", role: .destructive, action: clear) }
         }
     }
 
