@@ -27,6 +27,14 @@ struct SettingsView: View {
                     status("Đang kết nối", model.connectivity.isReachable)
                 }
 
+                Section("Địa điểm") {
+                    NavigationLink {
+                        GoogleImportView()
+                    } label: {
+                        Label("Nhập từ Google Maps", systemImage: "square.and.arrow.down")
+                    }
+                }
+
                 Section("Stadia Maps") {
                     if let masked = AppConfig.maskedKey {
                         LabeledContent("API key", value: "Đã cấu hình (\(masked))")

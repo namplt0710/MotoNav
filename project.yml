@@ -5,6 +5,7 @@ options:
     iOS: "26.0"
     watchOS: "26.0"
   createIntermediateGroups: true
+  developmentLanguage: vi
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig
@@ -31,6 +32,7 @@ targets:
       path: MotoNav/Info.plist
       properties:
         CFBundleDisplayName: MotoNav
+        CFBundleLocalizations: [vi, en]
         StadiaAPIKey: $(STADIA_API_KEY)
         NSLocationWhenInUseUsageDescription: "MotoNav dùng vị trí để chỉ đường và rung báo trước khi rẽ."
         UIBackgroundModes: [location]
@@ -56,6 +58,7 @@ targets:
       properties:
         CFBundleDisplayName: MotoNav
         WKApplication: true
+        CFBundleLocalizations: [vi, en]
         WKCompanionAppBundleIdentifier: com.namplt.motonav
         StadiaAPIKey: $(STADIA_API_KEY)
         NSLocationWhenInUseUsageDescription: "MotoNav dùng vị trí để chỉ đường và rung báo trước khi rẽ."

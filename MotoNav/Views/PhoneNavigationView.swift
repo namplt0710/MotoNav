@@ -172,6 +172,11 @@ struct PhoneNavigationView: View {
                         .font(.title2.bold())
                     Text("\(NavFormatters.distance(s.remainingMeters)) · \(NavFormatters.duration(s.remainingSeconds))")
                         .foregroundStyle(.secondary)
+                    if let factor = session.trafficFactor, TrafficEstimate.isJam(factor) {
+                        Label("Kẹt xe +\(NavFormatters.duration(s.remainingSeconds * (1 - 1 / factor)))", systemImage: "car.2.fill")
+                            .font(.caption.bold())
+                            .foregroundStyle(.orange)
+                    }
                 }
             } else {
                 Label("Đang chờ GPS…", systemImage: "location.magnifyingglass")

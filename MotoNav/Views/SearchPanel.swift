@@ -4,6 +4,10 @@ import SwiftUI
 struct SearchPanel: View {
     @Environment(AppModel.self) private var model
     @State private var search: SearchViewModel?
+    @State private var savingPlace: Place?
+    @State private var openCategory: PlaceCategory?
+    @State private var creatingCategory = false
+    @State private var importing = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -64,12 +68,48 @@ struct SearchPanel: View {
                         .tint(.primary)
                     }
                 }
+                NearbySection()
                 placeSection("Yêu thích", places: model.favorites, icon: "star.fill", empty: "Vuốt trái trên một địa điểm để thêm vào Yêu thích.")
-                placeSection("Gần đây", places: model.recents, icon: "clock", empty: "Chưa có địa điểm nào.")
+                categorySection
+                placeSection("Gần đây", places: model.recents, icon: "clock", empty: "Chưa có địa điểm nào. Bạn cũng có thể giữ lâu trên bản đồ để chọn điểm đến.")
             }
         }
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.immediately)
+        .sheet(item: $savingPlace) { place in
+            SaveToCategoryView(place: place)
+        }
+        .sheet(item: $openCategory) { category in
+            CategoryDetailView(categoryID: category.id)
+        }
+        .sheet(isPresented: $creatingCategory) {
+            CategoryEditorView(category: nil)
+        }
+        .sheet(isPresented: $importing) {
+            NavigationStack {
+                GoogleImportView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Xong") { importing = false }
+                        }
+                    }
+            }
+        }
+    }
+
+    private var categorySection: some View {
+        Section("Danh mục") {
+            ForEach(model.categories) { category in
+                Button {
+                    openCategory = category
+                } label: {
+                    CategoryRow(category: category)
+                }
+                .tint(.primary)
+            }
+            Button("Danh mục mới", systemImage: "plus") { creatingCategory = true }
+            Button("Nhập từ Google Maps", systemImage: "square.and.arrow.down") { importing = true }
+        }
     }
 
     @ViewBuilder
@@ -87,6 +127,10 @@ struct SearchPanel: View {
                     PlaceRow(place: place, icon: icon)
                 }
                 .tint(.primary)
+                .swipeActions(edge: .leading) {
+                    Button("Lưu", systemImage: "bookmark") { savingPlace = place }
+                        .tint(.blue)
+                }
                 .swipeActions(edge: .trailing) {
                     let favorite = model.isFavorite(place)
                     Button(favorite ? "Bỏ thích" : "Yêu thích", systemImage: favorite ? "star.slash" : "star") {

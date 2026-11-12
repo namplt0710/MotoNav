@@ -17,6 +17,8 @@ public struct NavigationEngine: Sendable {
     public static let arrivalDistance = 30.0
 
     public let route: NavRoute
+    /// Nhân thời gian còn lại theo hệ số giao thông (1 = đường vắng).
+    public var durationScale = 1.0
     private var lastSegment = 0
     private var lastProgress: Double?
     private var lastFixTime: Date?
@@ -154,7 +156,7 @@ public struct NavigationEngine: Sendable {
         for j in route.steps.indices where j > step {
             seconds += Double(route.steps[j].durationSeconds)
         }
-        return seconds
+        return seconds * max(durationScale, 1)
     }
 
     private mutating func updateOffRoute(fix: LocationFix, distance: Double) {

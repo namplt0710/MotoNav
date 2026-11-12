@@ -1,15 +1,32 @@
 import Foundation
 import MotoNavCore
 import Observation
+import MapKit
+import SwiftUI
 import UIKit
 
 @Observable
-final class AppModel {
+final class AppModel: MotoNavIntentHandling {
     enum Phase: Equatable {
         case search
         case loadingRoute(Place)
         case preview(RouteDTO)
+        case pinned(Place)
     }
+
+    struct ImportFileResult: Identifiable, Hashable {
+        let id = UUID()
+        let fileName: String
+        var categoryName = ""
+        var added = 0
+        var skipped = 0
+        var foundByName = 0
+        var notFound = 0
+        var error: String?
+    }
+
+    /// Tối đa số địa điểm thiếu toạ độ được tra lại theo tên trong một lần nhập (mỗi lần tra tốn credit Stadia).
+    static let maxGeocodeLookups = 150
 
     let location = LocationService()
     let connectivity = ConnectivityService()
@@ -23,6 +40,12 @@ final class AppModel {
     var routeError: String?
     var isNavigationPresented = false
     private(set) var favorites: [Place] = []
+    private(set) var categories: [PlaceCategory] = []
+    private(set) var nearbyKind: NearbyKind?
+    private(set) var nearbyResults: [NearbyResult] = []
+    private(set) var nearbyLoading = false
+    private(set) var nearbyError: String?
+    private(set) var previewTraffic: (routeID: UUID, factor: Double?)?
     private(set) var recents: [Place] = []
     private(set) var watchRoute: RouteDTO?
     private(set) var pendingRoute: RouteDTO?
@@ -48,6 +71,7 @@ final class AppModel {
         let routes = routesClient
         session = NavigationSession(location: location, routesClient: { routes })
         session.settings = settings
+        session.trafficProvider = { from, to in await TrafficService.factor(from: from, to: to) }
         wireSession()
         wireConnectivity()
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
@@ -63,6 +87,8 @@ final class AppModel {
         location.requestAuthorization()
         favorites = await store.favorites
         recents = await store.recents
+        categories = await store.categories
+        MotoNavShortcuts.updateAppShortcutParameters()
         _ = try? await location.oneShotFix(maxAccuracy: 500, timeout: 10)
     }
 
@@ -96,6 +122,7 @@ final class AppModel {
             let dto = try await routesClient.computeRoute(from: fix.coordinate, heading: fix.hasValidCourse ? fix.course : nil, to: place)
             guard phase == .loadingRoute(place) else { return }
             phase = .preview(dto)
+            checkTraffic(for: dto, from: fix.coordinate)
         } catch {
             AppLog.api.error("Tính tuyến lỗi: \(error.localizedDescription, privacy: .public)")
             guard phase == .loadingRoute(place) else { return }
@@ -117,6 +144,7 @@ final class AppModel {
         await store.toggleFavorite(place)
         favorites = await store.favorites
         publishContext()
+        MotoNavShortcuts.updateAppShortcutParameters()
     }
 
     // MARK: Navigation
@@ -125,7 +153,8 @@ final class AppModel {
         routeChain = [dto.id]
         offRouteSince = nil
         watchRoute = nil
-        session.start(dto)
+        let factor = previewTraffic?.routeID == dto.id ? previewTraffic?.factor : nil
+        session.start(dto, trafficFactor: factor)
         isNavigationPresented = true
     }
 
@@ -228,10 +257,208 @@ final class AppModel {
         }
     }
 
+    // MARK: Traffic
+
+    private func checkTraffic(for dto: RouteDTO, from origin: Coordinate) {
+        previewTraffic = (dto.id, nil)
+        Task {
+            let factor = await TrafficService.factor(from: origin, to: dto.destination.coordinate)
+            guard previewTraffic?.routeID == dto.id else { return }
+            previewTraffic = (dto.id, factor)
+        }
+    }
+
+    func trafficFactor(for dto: RouteDTO) -> Double? {
+        previewTraffic?.routeID == dto.id ? previewTraffic?.factor : nil
+    }
+
+    var isCheckingTraffic: Bool {
+        if case .preview(let dto) = phase { return previewTraffic?.routeID == dto.id && previewTraffic?.factor == nil }
+        return false
+    }
+
+    // MARK: Map pin
+
+    func pin(_ coordinate: Coordinate) async {
+        guard canPin else { return }
+        let place = await MapPlaces.place(at: coordinate)
+        guard canPin else { return }
+        phase = .pinned(place)
+    }
+
+    func pin(_ feature: MapFeature) async {
+        guard canPin else { return }
+        let place = await MapPlaces.place(for: feature)
+        guard canPin else { return }
+        phase = .pinned(place)
+    }
+
+    func pin(_ place: Place) {
+        guard canPin else { return }
+        phase = .pinned(place)
+    }
+
+    private var canPin: Bool {
+        switch phase {
+        case .search, .pinned: true
+        case .loadingRoute, .preview: false
+        }
+    }
+
+    // MARK: Nearby
+
+    func showNearby(_ kind: NearbyKind) async {
+        nearbyKind = kind
+        nearbyResults = []
+        nearbyError = nil
+        nearbyLoading = true
+        defer { if nearbyKind == kind { nearbyLoading = false } }
+        do {
+            var center = location.lastFix?.coordinate
+            if center == nil { center = try? await location.oneShotFix(maxAccuracy: 500, timeout: 10).coordinate }
+            guard let center else {
+                nearbyError = LocationError.unavailable.localizedDescription
+                return
+            }
+            let results = try await MapPlaces.nearby(kind, around: center)
+            guard nearbyKind == kind else { return }
+            nearbyResults = results
+            if results.isEmpty { nearbyError = "Không tìm thấy \(kind.title.lowercased()) trong bán kính 2 km." }
+        } catch {
+            guard nearbyKind == kind else { return }
+            AppLog.api.error("Tìm quanh đây lỗi: \(error.localizedDescription, privacy: .public)")
+            nearbyError = "Không tìm được địa điểm quanh đây."
+        }
+    }
+
+    func clearNearby() {
+        nearbyKind = nil
+        nearbyResults = []
+        nearbyError = nil
+        nearbyLoading = false
+    }
+
+    // MARK: Categories
+
+    @discardableResult
+    func createCategory(name: String, symbol: String, color: CategoryColor) async -> PlaceCategory? {
+        let category = await store.createCategory(name: name, symbol: symbol, color: color)
+        await reloadCategories()
+        return category
+    }
+
+    func updateCategory(_ id: UUID, name: String, symbol: String, color: CategoryColor) async {
+        await store.updateCategory(id: id, name: name, symbol: symbol, color: color)
+        await reloadCategories()
+    }
+
+    func deleteCategory(_ id: UUID) async {
+        await store.deleteCategory(id: id)
+        await reloadCategories()
+    }
+
+    func setPlace(_ place: Place, inCategory id: UUID, included: Bool) async {
+        await store.setPlace(place, inCategory: id, included: included)
+        await reloadCategories()
+    }
+
+    private func reloadCategories() async {
+        categories = await store.categories
+        publishContext()
+        MotoNavShortcuts.updateAppShortcutParameters()
+    }
+
+    // MARK: Siri
+
+    func navigateNow(to place: Place) async throws -> RouteDTO {
+        guard let routesClient else { throw APIError.missingAPIKey }
+        if session.isActive { endNavigation() }
+        recents = await store.addRecent(place)
+        connectivity.send(.placeUsed(place))
+        phase = .loadingRoute(place)
+        do {
+            let fix = try await location.oneShotFix()
+            let dto = try await routesClient.computeRoute(from: fix.coordinate, heading: fix.hasValidCourse ? fix.course : nil, to: place)
+            phase = .search
+            startNavigation(dto)
+            return dto
+        } catch {
+            phase = .search
+            routeError = error.localizedDescription
+            throw error
+        }
+    }
+
+    func endNavigationFromIntent() {
+        endNavigation()
+    }
+
+    // MARK: Google Takeout
+
+    func importGoogleTakeout(_ urls: [URL], progress: @escaping (Int, Int) -> Void) async -> [ImportFileResult] {
+        var parsed: [(url: URL, places: [ImportedPlace], result: ImportFileResult)] = []
+        for url in urls {
+            var result = ImportFileResult(fileName: url.lastPathComponent)
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try Data(contentsOf: url)
+                let isCSV = url.pathExtension.lowercased() == "csv"
+                let places = isCSV ? try GoogleTakeout.parseListCSV(data) : try GoogleTakeout.parseSavedPlaces(data)
+                result.categoryName = isCSV ? url.deletingPathExtension().lastPathComponent : "Đã gắn sao (Google)"
+                parsed.append((url, places, result))
+            } catch {
+                result.error = error.localizedDescription
+                parsed.append((url, [], result))
+            }
+        }
+
+        let missing = parsed.reduce(0) { $0 + $1.places.filter { $0.coordinate == nil }.count }
+        let lookups = min(missing, Self.maxGeocodeLookups)
+        var done = 0
+        progress(0, lookups)
+
+        var results: [ImportFileResult] = []
+        for entry in parsed {
+            var result = entry.result
+            guard result.error == nil else { results.append(result); continue }
+            var places: [Place] = []
+            for item in entry.places {
+                if let coordinate = item.coordinate {
+                    places.append(item.place(at: coordinate))
+                } else if done < lookups, let found = await lookup(item) {
+                    done += 1
+                    progress(done, lookups)
+                    places.append(item.place(at: found.coordinate).with(address: found.address))
+                    result.foundByName += 1
+                } else {
+                    if done < lookups { done += 1; progress(done, lookups) }
+                    result.notFound += 1
+                }
+            }
+            let isCSV = entry.url.pathExtension.lowercased() == "csv"
+            if let summary = await store.importPlaces(places, intoCategoryNamed: result.categoryName, symbol: isCSV ? "list.bullet" : "star.fill", color: isCSV ? .blue : .yellow) {
+                result.added = summary.added
+                result.skipped = summary.skipped
+            }
+            results.append(result)
+        }
+        await reloadCategories()
+        return results
+    }
+
+    private func lookup(_ item: ImportedPlace) async -> Place? {
+        guard let placesClient else { return nil }
+        let query = item.address.isEmpty ? item.name : "\(item.name), \(item.address)"
+        guard let suggestion = try? await placesClient.autocomplete(query, near: nil).first else { return nil }
+        return try? await placesClient.place(for: suggestion)
+    }
+
     // MARK: Context & settings
 
     func publishContext() {
-        connectivity.publish(SyncContext(favorites: favorites, settings: settings, pendingRoute: pendingRoute, updatedAt: Date()))
+        let context = SyncContext(favorites: favorites, settings: settings, pendingRoute: pendingRoute, categories: categories, updatedAt: Date())
+        connectivity.publish(context.trimmed())
     }
 
     private static let settingsKey = "navSettings"

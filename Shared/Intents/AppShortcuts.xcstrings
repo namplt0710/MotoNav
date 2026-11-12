@@ -1,0 +1,105 @@
+{
+  "sourceLanguage" : "vi",
+  "strings" : {
+    "${applicationName} còn bao lâu nữa" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName} how long left"
+          }
+        }
+      }
+    },
+    "${applicationName} đi tới ${place}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName} go to ${place}"
+          }
+        }
+      }
+    },
+    "${applicationName} tìm ${kind}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName} find ${kind}"
+          }
+        }
+      }
+    },
+    "Chỉ đường tới ${place} bằng ${applicationName}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigate to ${place} with ${applicationName}"
+          }
+        }
+      }
+    },
+    "Còn bao xa trên ${applicationName}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How far is it in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Dẫn đường tới ${place} với ${applicationName}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take me to ${place} with ${applicationName}"
+          }
+        }
+      }
+    },
+    "Dừng ${applicationName}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop ${applicationName}"
+          }
+        }
+      }
+    },
+    "Kết thúc dẫn đường ${applicationName}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End navigation in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Tìm ${kind} gần đây bằng ${applicationName}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find a ${kind} nearby with ${applicationName}"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

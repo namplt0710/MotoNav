@@ -23,6 +23,10 @@ final class NavigationSession {
     var onSnapshot: (NavSnapshot) -> Void = { _ in }
     var onRouteChanged: (RouteDTO, RouteChangeReason) -> Void = { _, _ in }
     var deferReroute: () -> Bool = { false }
+    /// Trả về hệ số giao thông từ vị trí hiện tại tới đích (nil = không đo được).
+    var trafficProvider: ((Coordinate, Coordinate) async -> Double?)?
+    private(set) var trafficFactor: Double?
+    static let trafficInterval: TimeInterval = 180
 
     private let location: LocationService
     private let routesClient: () -> RoutesClient?
@@ -30,6 +34,8 @@ final class NavigationSession {
     private var policy = HapticPolicy()
     private var throttle = RerouteThrottle()
     private var rerouteTask: Task<Void, Never>?
+    private var trafficTask: Task<Void, Never>?
+    private var lastTrafficCheck: Date?
 
     init(location: LocationService, routesClient: @escaping () -> RoutesClient?) {
         self.location = location
@@ -43,10 +49,14 @@ final class NavigationSession {
         }
     }
 
-    func start(_ dto: RouteDTO) {
+    func start(_ dto: RouteDTO, trafficFactor: Double? = nil) {
         rerouteTask?.cancel()
+        trafficTask?.cancel()
+        trafficTask = nil
         throttle.reset()
         lastError = nil
+        self.trafficFactor = trafficFactor
+        lastTrafficCheck = trafficFactor == nil ? nil : Date()
         install(dto)
         state = .navigating
         location.startUpdates { [weak self] fix in self?.handle(fix) }
@@ -57,6 +67,10 @@ final class NavigationSession {
     func stop() {
         rerouteTask?.cancel()
         rerouteTask = nil
+        trafficTask?.cancel()
+        trafficTask = nil
+        trafficFactor = nil
+        lastTrafficCheck = nil
         location.stopUpdates()
         engine = nil
         route = nil
@@ -77,7 +91,9 @@ final class NavigationSession {
     private func install(_ dto: RouteDTO) {
         let navRoute = NavRoute(dto: dto)
         route = navRoute
-        engine = NavigationEngine(route: navRoute)
+        var engine = NavigationEngine(route: navRoute)
+        engine.durationScale = trafficFactor ?? 1
+        self.engine = engine
         policy.reset()
         snapshot = nil
         AppLog.logRoute(navRoute)
@@ -89,6 +105,7 @@ final class NavigationSession {
         self.engine = engine
         snapshot = s
         onSnapshot(s)
+        refreshTrafficIfNeeded(from: fix)
         if s.distanceFromRoute > 30 {
             AppLog.nav.info("FAR fix=\(fix.coordinate.latitude, format: .fixed(precision: 6)),\(fix.coordinate.longitude, format: .fixed(precision: 6)) acc=\(Int(fix.horizontalAccuracy)) course=\(Int(fix.course)) speed=\(fix.speed, format: .fixed(precision: 1)) dist=\(Int(s.distanceFromRoute)) progress=\(Int(s.progressMeters)) off=\(s.isOffRoute) route=\(self.route?.dto.id.uuidString.prefix(8) ?? "-", privacy: .public)")
         }
@@ -136,6 +153,21 @@ final class NavigationSession {
                 self.lastError = "Không tính lại được tuyến: \(error.localizedDescription)"
                 if self.state == .rerouting { self.state = .navigating }
             }
+        }
+    }
+
+    private func refreshTrafficIfNeeded(from fix: LocationFix) {
+        guard let trafficProvider, state == .navigating, trafficTask == nil, let destination = route?.destination.coordinate else { return }
+        if let lastTrafficCheck, fix.timestamp.timeIntervalSince(lastTrafficCheck) < Self.trafficInterval { return }
+        lastTrafficCheck = fix.timestamp
+        let from = fix.coordinate
+        trafficTask = Task { [weak self] in
+            let factor = await trafficProvider(from, destination)
+            guard let self, !Task.isCancelled else { return }
+            self.trafficTask = nil
+            guard self.isActive, let factor else { return }
+            self.trafficFactor = factor
+            self.engine?.durationScale = factor
         }
     }
 

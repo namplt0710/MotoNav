@@ -6,13 +6,11 @@ import WatchKit
 enum WatchScreen: Hashable {
     case search
     case preview(Place)
-    #if DEBUG
-    case spike
-    #endif
+    case category(UUID)
 }
 
 @Observable
-final class WatchModel {
+final class WatchModel: MotoNavIntentHandling {
     let location = LocationService()
     let connectivity = ConnectivityService()
     let session: NavigationSession
@@ -24,6 +22,7 @@ final class WatchModel {
     var path: [WatchScreen] = []
     var isNavigationPresented = false
     private(set) var favorites: [Place] = []
+    private(set) var categories: [PlaceCategory] = []
     private(set) var recents: [Place] = []
     private(set) var pendingRoute: RouteDTO?
     private(set) var settings = NavSettings()
@@ -36,6 +35,7 @@ final class WatchModel {
         placesClient = config.map { PlacesClient(config: $0) }
         let routes = routesClient
         session = NavigationSession(location: location, routesClient: { routes })
+        session.trafficProvider = { from, to in await TrafficService.factor(from: from, to: to) }
         wireSession()
         connectivity.onMessage = { [weak self] in self?.handle($0) }
         connectivity.onContext = { [weak self] in self?.apply($0) }
@@ -100,6 +100,20 @@ final class WatchModel {
         }
     }
 
+    // MARK: Siri
+
+    func navigateNow(to place: Place) async throws -> RouteDTO {
+        if session.isActive { endNavigation() }
+        await use(place)
+        let dto = try await computeRoute(to: place)
+        startNavigation(dto)
+        return dto
+    }
+
+    func endNavigationFromIntent() {
+        endNavigation()
+    }
+
     // MARK: Sync
 
     private func handle(_ message: SyncMessage) {
@@ -136,6 +150,11 @@ final class WatchModel {
 
     private func apply(_ context: SyncContext) {
         favorites = context.favorites
+        categories = context.categories
+        Task {
+            await store.replaceSynced(favorites: context.favorites, categories: context.categories)
+            MotoNavShortcuts.updateAppShortcutParameters()
+        }
         settings = context.settings
         session.settings = context.settings
         if let route = context.pendingRoute {

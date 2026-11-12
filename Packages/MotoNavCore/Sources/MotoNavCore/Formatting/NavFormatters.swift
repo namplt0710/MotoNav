@@ -35,7 +35,15 @@ public enum NavFormatters {
         duration(Double(seconds))
     }
 
-    public static func routeSummary(_ route: RouteDTO) -> String {
-        "\(duration(route.durationSeconds)) · \(distance(route.distanceMeters))"
+    public static func routeSummary(_ route: RouteDTO, trafficFactor: Double? = nil) -> String {
+        let seconds = Double(route.durationSeconds) * max(trafficFactor ?? 1, 1)
+        return "\(duration(seconds)) · \(distance(route.distanceMeters))"
+    }
+
+    public static func trafficNote(baseSeconds: Double, factor: Double?) -> String {
+        guard let factor else { return "Chưa có dữ liệu giao thông" }
+        let extra = baseSeconds * (factor - 1)
+        guard TrafficEstimate.isJam(factor), extra >= 60 else { return "Giao thông thông thoáng" }
+        return "Kẹt xe, chậm hơn khoảng \(duration(extra))"
     }
 }

@@ -86,13 +86,11 @@ struct WatchNavigationView: View {
                     .stroke(.blue, lineWidth: 5)
             }
             if let arrow = NavArrow(snapshot: session.snapshot, fix: model.location.lastFix) {
-                Annotation("", coordinate: arrow.coordinate.clCoordinate) {
-                    Image(systemName: "location.north.fill")
-                        .font(.title3)
-                        .foregroundStyle(.blue)
-                        .rotationEffect(.degrees(arrow.heading - mapHeading))
-                        .shadow(color: .white, radius: 1.5)
+                Annotation("", coordinate: arrow.coordinate.clCoordinate, anchor: .center) {
+                    NavPuck(rotation: arrow.heading - mapHeading, size: 24)
                 }
+            } else {
+                UserAnnotation()
             }
             Marker("", systemImage: Maneuver.arrivalSymbolName, coordinate: route.destination.coordinate.clCoordinate)
                 .tint(.red)
@@ -135,6 +133,7 @@ struct WatchNavigationView: View {
             Text("\(NavFormatters.eta(s.eta)) · \(NavFormatters.distance(s.remainingMeters))")
                 .font(.footnote.bold())
                 .monospacedDigit()
+                .foregroundStyle(TrafficEstimate.isJam(session.trafficFactor) ? .orange : .primary)
         } else {
             Text("Đang chờ GPS…")
                 .font(.footnote)

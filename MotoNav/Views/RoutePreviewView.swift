@@ -4,6 +4,7 @@ import SwiftUI
 struct RoutePreviewView: View {
     @Environment(AppModel.self) private var model
     let route: RouteDTO
+    @State private var saving = false
 
     var body: some View {
         ScrollView {
@@ -27,10 +28,18 @@ struct RoutePreviewView: View {
                             .foregroundStyle(.yellow)
                     }
                     .accessibilityLabel("Yêu thích")
+                    Button {
+                        saving = true
+                    } label: {
+                        Image(systemName: model.categories.contains { $0.contains(route.destination) } ? "bookmark.fill" : "bookmark")
+                            .font(.title2)
+                    }
+                    .accessibilityLabel("Lưu vào danh mục")
                 }
 
-                Text(NavFormatters.routeSummary(route))
+                Text(NavFormatters.routeSummary(route, trafficFactor: model.trafficFactor(for: route)))
                     .font(.headline)
+                trafficLine
 
                 ForEach(route.warnings, id: \.self) { warning in
                     Label(warning, systemImage: "exclamationmark.triangle")
@@ -52,11 +61,28 @@ struct RoutePreviewView: View {
                 }
                 .padding(.top, 6)
 
-                Text("Tuyến xe máy · © Stadia Maps © OpenStreetMap")
+                Text("Tuyến xe máy · © Stadia Maps © OpenStreetMap · Giao thông ước lượng từ Apple Maps")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
             .padding()
+        }
+        .sheet(isPresented: $saving) {
+            SaveToCategoryView(place: route.destination)
+        }
+    }
+
+    @ViewBuilder
+    private var trafficLine: some View {
+        if model.isCheckingTraffic {
+            Label("Đang kiểm tra giao thông…", systemImage: "car.2")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        } else {
+            let factor = model.trafficFactor(for: route)
+            Label(NavFormatters.trafficNote(baseSeconds: Double(route.durationSeconds), factor: factor), systemImage: "car.2.fill")
+                .font(.subheadline)
+                .foregroundStyle(TrafficEstimate.isJam(factor) ? .orange : .green)
         }
     }
 }

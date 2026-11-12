@@ -12,6 +12,13 @@ Yêu cầu iOS 26+ và watchOS 26+. Giao diện tiếng Việt.
 - Bám tuyến chống nhảy sang chiều ngược của cùng con đường; phát hiện lệch tuyến và tự tính lại.
 - Live Activity và Dynamic Island; tự tắt khi đóng app.
 - Đồng bộ iPhone ↔ Apple Watch; đồng hồ cũng có thể tự tìm đường và dẫn đường.
+- Giữ lâu trên bản đồ hoặc chạm vào một địa điểm có sẵn để chọn làm điểm đến.
+- Danh mục địa điểm tự tạo (tên, màu, biểu tượng), đồng bộ sang đồng hồ.
+- Hiện địa điểm đã lưu (Yêu thích và từng danh mục) trên bản đồ, bật/tắt từng danh mục; nhiều điểm thì vẽ chấm nhỏ, bấm vào để chỉ đường.
+- Gợi ý quanh đây: cây xăng, ăn uống, cà phê, gửi xe, sửa xe, ATM, y tế (dữ liệu Apple Maps).
+- Nhập địa điểm đã lưu từ Google Maps qua Google Takeout (`Saved Places.json` và các file `.csv`), hoặc từ file GeoJSON/CSV bất kỳ có tên và toạ độ.
+- Siri trên iPhone và Apple Watch (tiếng Việt và tiếng Anh): "Chỉ đường tới <địa điểm> bằng MotoNav", "Còn bao xa trên MotoNav", "Kết thúc dẫn đường MotoNav"; riêng iPhone có "Tìm cây xăng gần đây bằng MotoNav". Địa điểm lấy từ Yêu thích, danh mục và Gần đây.
+- Thời gian đến ước lượng theo giao thông hiện tại (từ Apple Maps). Tuyến đường vẫn là tuyến xe máy của Stadia, không tự né kẹt xe.
 
 ## Cài đặt
 
@@ -64,7 +71,7 @@ Test gọi API thật chỉ chạy khi có biến môi trường `STADIA_API_KEY
 
 ## Dữ liệu bản đồ
 
-Tuyến và địa chỉ từ [Stadia Maps](https://stadiamaps.com/) © [OpenMapTiles](https://openmaptiles.org/) © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Bản đồ hiển thị dùng Apple MapKit.
+Địa điểm quanh đây và ước lượng giao thông từ Apple Maps. Tuyến và địa chỉ từ [Stadia Maps](https://stadiamaps.com/) © [OpenMapTiles](https://openmaptiles.org/) © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Bản đồ hiển thị dùng Apple MapKit.
 
 ## Giấy phép
 

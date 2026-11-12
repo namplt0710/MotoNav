@@ -7,6 +7,18 @@ struct HomeView: View {
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var showSettings = false
     @State private var detent: PresentationDetent = .height(220)
+    @State private var selection: MapSelection<String>?
+    @State private var visibleRegion: MKCoordinateRegion?
+    @AppStorage("hiddenSavedLayers") private var hiddenLayersRaw = ""
+    @State private var oldPhaseWasPreview = false
+
+    private var savedMarkers: [SavedMarker] {
+        SavedPlacesLayer.markers(model: model, hidden: SavedPlacesLayer.decode(hiddenLayersRaw), region: visibleRegion)
+    }
+
+    private var isPinned: Bool {
+        if case .pinned = model.phase { true } else { false }
+    }
 
     private var previewRoute: NavRoute? {
         if case .preview(let dto) = model.phase { NavRoute(dto: dto) } else { nil }
@@ -14,13 +26,66 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            Map(position: $position) {
-                UserAnnotation()
-                if let route = previewRoute {
-                    MapPolyline(coordinates: route.coordinates.map(\.clCoordinate))
-                        .stroke(.blue, lineWidth: 6)
-                    Marker(route.destination.name, systemImage: Maneuver.arrivalSymbolName, coordinate: route.destination.coordinate.clCoordinate)
-                        .tint(.red)
+            MapReader { proxy in
+                Map(position: $position, selection: $selection) {
+                    UserAnnotation()
+                    if model.phase == .search || isPinned {
+                        let markers = savedMarkers
+                        // Nhiều điểm thì vẽ chấm nhỏ để không che bản đồ; ít điểm thì dùng ghim có tên.
+                        if markers.count > SavedPlacesLayer.compactThreshold {
+                            ForEach(markers) { m in
+                                Annotation(m.place.name, coordinate: m.place.coordinate.clCoordinate, anchor: .center) {
+                                    SavedDot(color: m.color, symbol: m.symbol)
+                                }
+                                .annotationTitles(.hidden)
+                                .tag(MapSelection(m.id))
+                            }
+                        } else {
+                            ForEach(markers) { m in
+                                Marker(m.place.name, systemImage: m.symbol, coordinate: m.place.coordinate.clCoordinate)
+                                    .tint(m.color)
+                                    .tag(MapSelection(m.id))
+                            }
+                        }
+                    }
+                    if let route = previewRoute {
+                        MapPolyline(coordinates: route.coordinates.map(\.clCoordinate))
+                            .stroke(.blue, lineWidth: 6)
+                        Marker(route.destination.name, systemImage: Maneuver.arrivalSymbolName, coordinate: route.destination.coordinate.clCoordinate)
+                            .tint(.red)
+                    }
+                    if case .pinned(let place) = model.phase {
+                        Marker(place.name, systemImage: "mappin", coordinate: place.coordinate.clCoordinate)
+                            .tint(.red)
+                    }
+                    if model.phase == .search, let kind = model.nearbyKind {
+                        ForEach(model.nearbyResults) { result in
+                            Marker(result.place.name, systemImage: kind.symbol, coordinate: result.place.coordinate.clCoordinate)
+                                .tint(.orange)
+                        }
+                    }
+                }
+                .mapStyle(.standard(pointsOfInterest: .all, showsTraffic: true))
+                .onMapCameraChange(frequency: .onEnd) { context in
+                    visibleRegion = context.region
+                }
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.5)
+                        .sequenced(before: DragGesture(minimumDistance: 0))
+                        .onEnded { value in
+                            guard case .second(true, let drag?) = value,
+                                  let coordinate = proxy.convert(drag.location, from: .local) else { return }
+                            Task { await model.pin(Coordinate(coordinate)) }
+                        }
+                )
+            }
+            .onChange(of: selection) { _, selected in
+                guard let selected else { return }
+                selection = nil
+                if let feature = selected.feature {
+                    Task { await model.pin(feature) }
+                } else if let id = selected.value, let marker = savedMarkers.first(where: { $0.id == id }) {
+                    model.pin(marker.place)
                 }
             }
             .mapControls {
@@ -42,6 +107,9 @@ struct HomeView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Cài đặt", systemImage: "gearshape") { showSettings = true }
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    SavedLayersMenu(hiddenRaw: $hiddenLayersRaw)
+                }
             }
             .sheet(isPresented: .constant(true)) {
                 BottomPanel(showSettings: $showSettings)
@@ -53,9 +121,12 @@ struct HomeView: View {
                 if case .preview = phase, let route = previewRoute {
                     withAnimation { position = NavCamera.overview(route) }
                     detent = .height(220)
-                } else if phase == .search {
+                } else if case .pinned = phase {
+                    detent = .height(220)
+                } else if phase == .search, oldPhaseWasPreview {
                     withAnimation { position = .userLocation(fallback: .automatic) }
                 }
+                oldPhaseWasPreview = { if case .preview = phase { return true } else { return false } }()
             }
         }
     }
@@ -81,6 +152,8 @@ private struct BottomPanel: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .preview(let dto):
                 RoutePreviewView(route: dto)
+            case .pinned(let place):
+                PinnedPlaceView(place: place)
             }
         }
         .sheet(isPresented: $showSettings) {

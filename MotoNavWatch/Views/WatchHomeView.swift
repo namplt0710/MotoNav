@@ -45,6 +45,23 @@ struct WatchHomeView: View {
                     }
                 }
 
+                if !model.categories.isEmpty {
+                    Section("Danh mục") {
+                        ForEach(model.categories) { category in
+                            NavigationLink(value: WatchScreen.category(category.id)) {
+                                HStack {
+                                    CategoryIcon(category: category, size: 24)
+                                    Text(category.name).lineLimit(2)
+                                    Spacer()
+                                    Text("\(category.places.count)")
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if !model.recents.isEmpty {
                     Section("Gần đây") {
                         ForEach(model.recents) { place in
@@ -54,21 +71,13 @@ struct WatchHomeView: View {
                         }
                     }
                 }
-
-                #if DEBUG
-                NavigationLink(value: WatchScreen.spike) {
-                    Label("Spike", systemImage: "ant")
-                }
-                #endif
             }
             .navigationTitle("MotoNav")
             .navigationDestination(for: WatchScreen.self) { screen in
                 switch screen {
                 case .search: WatchSearchView()
                 case .preview(let place): WatchRoutePreviewView(place: place)
-                #if DEBUG
-                case .spike: SpikeView()
-                #endif
+                case .category(let id): WatchCategoryView(categoryID: id)
                 }
             }
         }
