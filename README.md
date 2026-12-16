@@ -77,7 +77,3 @@ Test gọi API thật chỉ chạy khi có biến môi trường `STADIA_API_KEY
 ## Dữ liệu bản đồ
 
 Địa điểm quanh đây và ước lượng giao thông từ Apple Maps. Tuyến và địa chỉ từ [Stadia Maps](https://stadiamaps.com/) © [OpenMapTiles](https://openmaptiles.org/) © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Bản đồ hiển thị dùng Apple MapKit.
-
-## Giấy phép
-
-Mã nguồn phát hành theo [giấy phép MIT](LICENSE). Giấy phép này không bao gồm dữ liệu bản đồ và dịch vụ của Stadia Maps, OpenStreetMap và Apple; các bên đó có điều khoản riêng.
